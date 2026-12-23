@@ -50,3 +50,15 @@ JDOOOK 相关的二次开发内容统一维护在本仓库的 `main` 分支，�
 当前已完成并经实际面板验证的是 `desi` 指定账号适配。**`conc` 多账号并发仍未实现，不应当作为已支持功能使用。**
 
 安全要求：不得将 `_key.py` 中的密钥、Cookie 或其他凭据提交到公开仓库；解密/加密流程必须在本地或受保护的 CI Secret 环境中运行。
+
+## JDOOOK 上游每日同步
+
+GitHub Actions 工作流位于 `.github/workflows/sync-jdoook.yml`：
+
+- 上游仓库：[`addasx233/JDOOOK`](https://github.com/addasx233/JDOOOK)
+- 上游分支：`main`（上游仓库默认分支）
+- 目标分支：本仓库 `JDOOOK`
+- 运行方式：工作流文件首次提交/更新到 `main` 时触发一次；之后每天 UTC 00:17 自动执行，也支持 GitHub Actions 页面手动运行。
+- 同步策略：强制将目标 `JDOOOK` 分支指向上游 `main`，使其成为上游完整镜像；目标分支上的旧内容和提交历史会被替换。
+
+所有自有补丁、适配工具和说明继续只保存在 `main` 分支。每日同步不会改动 `main` 的项目文件。
