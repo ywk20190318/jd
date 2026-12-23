@@ -62,3 +62,8 @@ GitHub Actions 工作流位于 `.github/workflows/sync-jdoook.yml`：
 - 同步策略：强制将目标 `JDOOOK` 分支指向上游 `main`，使其成为上游完整镜像；目标分支上的旧内容和提交历史会被替换。
 
 所有自有补丁、适配工具和说明继续只保存在 `main` 分支。每日同步不会改动 `main` 的项目文件。
+
+
+### 当前版本审计记录
+
+2026-12-23 已对照 `main` 与 `JDOOOK` 当前镜像，审计报告位于 [tool/analysis/conc-readiness.md](tool/analysis/conc-readiness.md)。上游更新会替换加密载荷，历史 desi 补丁需按当前载荷重新核对；conc 仍未实现，需先解决参数透传和账号/代理/后台任务/互助流程的线程安全审计。
