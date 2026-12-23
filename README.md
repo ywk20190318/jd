@@ -31,4 +31,22 @@
 | DD_BOT_SECRET        |                   非必须 钉钉机器人secret                          |
 | PUSH_PLUS_TOKEN      |                    非必须 PushPlus token                          |
 | PUSH_PLUS_USER       |                   非必须 PushPlus 群组编码                         |
+---
 
+# JDOOOK 二次开发维护说明
+
+JDOOOK 相关的二次开发内容统一维护在本仓库的 `main` 分支，避免修改上游镜像分支。
+
+- 上游源码镜像：`JDOOOK` 分支。该分支只同步 `addasx233/JDOOOK` 上游源代码，不放置本项目补丁。
+- 本地修改与工具：`main/tool/`。
+- 已验证的面板 `desi` 指定账号适配补丁：`main/tool/patches/account_common-panel-designated-cookie.patch`。
+- 备份/恢复工具：`main/tool/backup_restore.sh`，默认备份目录为 `/app/Dumb-Panel/backups/`。
+- 修改记录、标记说明和使用方法：见 [tool/README.md](tool/README.md)。
+
+## 修改标记约定
+
+对解密后的上游源文件进行适配时，在改动区域使用明确的开始/结束标记，格式为 `[JDOOOK功能名-开始]` 和 `[JDOOOK功能名-结束]`。补丁文件同时保留在 `main/tool/patches/`，记录具体修改内容，便于上游更新后重新合并。
+
+当前已完成并经实际面板验证的是 `desi` 指定账号适配。**`conc` 多账号并发仍未实现，不应当作为已支持功能使用。**
+
+安全要求：不得将 `_key.py` 中的密钥、Cookie 或其他凭据提交到公开仓库；解密/加密流程必须在本地或受保护的 CI Secret 环境中运行。
