@@ -1,0 +1,40 @@
+name: Sync JDOOOK from upstream
+
+on:
+  # 每天执行一次（UTC 00:17），持续将上游 main 完整镜像到本仓库 JDOOOK 分支。
+  schedule:
+    - cron: "17 0 * * *"
+  # 工作流文件首次提交到 main 时立即同步一次；之后修改此工作流也会触发同步。
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/sync-jdoook.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-jdoook-upstream
+  cancel-in-progress: true
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout destination repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch upstream main
+        run: |
+          git remote add upstream https://github.com/addasx233/JDOOOK.git
+          git fetch --prune upstream main
+
+      - name: Replace JDOOOK branch with upstream main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git push --force origin refs/remotes/upstream/main:refs/heads/JDOOOK
