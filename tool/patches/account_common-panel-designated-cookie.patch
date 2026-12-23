@@ -1,0 +1,34 @@
+*** Begin Patch
+*** Update File: account_common.py
+@@
+-    if raw is None:
+-        values = _ql_cookie_values()
+-        if len(values) > 1:
+-            print(f"从青龙读取了 {len(values)} 条启用的 JD_COOKIE")
+-            profiles = _apply_pin_limit(_ready_account_list(values, shrink_from_env))
+-            if profiles and start_author:
+-                _start_author_tasks()
+-            return profiles
+-        raw = values[0] if values else os.environ.get("JD_COOKIE", "")
++    if raw is None:
++        # [JDOOOK面板适配-开始]
++        # 面板指定账号模式：面板已经按启用账号序号筛选 JD_COOKIE，
++        # 必须优先使用注入的单账号 Cookie，不能再从数据库读取全部账号。
++        panel_designated = (
++            (os.environ.get("envParam") or "").strip() == "JD_COOKIE"
++            and bool((os.environ.get("numParam") or "").strip())
++        )
++        if panel_designated:
++            raw = os.environ.get("JD_COOKIE", "")
++            print("检测到面板 JD_COOKIE 指定账号模式，使用面板筛选后的 Cookie")
++        else:
++            # [JDOOOK面板适配-结束] 非指定账号模式保持上游原有逻辑
++            values = _ql_cookie_values()
++            if len(values) > 1:
++                print(f"从青龙读取了 {len(values)} 条启用的 JD_COOKIE")
++                profiles = _apply_pin_limit(_ready_account_list(values, shrink_from_env))
++                if profiles and start_author:
++                    _start_author_tasks()
++                return profiles
++            raw = values[0] if values else os.environ.get("JD_COOKIE", "")
+*** End Patch
