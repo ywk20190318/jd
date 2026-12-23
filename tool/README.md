@@ -61,3 +61,14 @@ JDOOOK_BACKUP_DIR=/app/Dumb-Panel/backups sh tool/backup_restore.sh restore
 - `conc` 多账号并发尚未实现，也未验证，不应将其视为可用功能。
 - 解密/合并/重新加密自动化工具仍需完成安全实现；`_key.py`、密钥和 Cookie 均不得提交到 GitHub。
 - 上游同步工作流应放在 `main/.github/workflows/`，只更新自有仓库的 `JDOOOK` 分支，不改动 `main` 现有项目文件。
+
+
+## 当前上游版本审计（2026-12-23）
+
+当前镜像审计记录见 [analysis/conc-readiness.md](analysis/conc-readiness.md)。本次上游同步后，`_payload/account_common.py.bin` 已变更，历史 desi 补丁不能视为已经自动合入当前载荷。必须先解密当前版本、核对补丁上下文，再重新加密和回归验证。
+
+当前工具状态：
+- 备份/恢复：仅支持单文件 `account_common.py.bin`。
+- 解密/补丁合并/重新加密：尚无可重复执行的安全工具。
+- conc：未实现、未验证；参数透传和线程安全条件尚未满足，不得启用并发。
+- 所有新增实现只提交到自有仓库 `main`，不改动 `JDOOOK` 镜像分支。
