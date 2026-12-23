@@ -3,35 +3,34 @@
 """
 DigitalPlat 全账户域名自动续期（单文件版）
 
-配置说明（在运行脚本前通过 export 导入即可，无需 .env 文件）：
+配置说明（普通使用只需要设置 API Key）：
 
   export DIGITALPLAT_API_TOKEN="你的_API_Key"
-  export DIGITALPLAT_API_BASE="https://domain-api.digitalplat.org/api/v1"
-  export DIGITALPLAT_RENEW_BEFORE_DAYS="120"
-  export DIGITALPLAT_RENEWAL_TYPE="free"
-  export DIGITALPLAT_RENEWAL_YEARS="1"
-  export DIGITALPLAT_TIMEOUT="30"
-  export DIGITALPLAT_REQUEST_DELAY="0.5"
-  export DIGITALPLAT_STATE_FILE="/app/Dumb-Panel/data/digitalplat/domains-state.json"
-  export DIGITALPLAT_NOTIFY="1"  # 1=尝试调用青龙 sendNotify.py；0=关闭通知
-
-执行：
   python3 dp_domian_renew.py --dry-run   # 只检查，不实际提交续期
   python3 dp_domian_renew.py             # 正式执行
+
+内置默认参数（无需设置环境变量）：
+- API 地址：https://domain-api.digitalplat.org/api/v1
+- 到期前 120 天进入续期窗口
+- 续期类型：free
+- 每次续期：1 年
+- 请求超时：30 秒
+- 请求间隔：0.5 秒
+- 状态文件：/app/Dumb-Panel/data/digitalplat/domains-state.json
+- 自动尝试调用青龙 sendNotify.py 发送通知
+
+其他执行方式：
   python3 dp_domian_renew.py --force     # 忽略续期窗口（仍跳过永久域名）
 
 建议每月运行一次，例如 cron：
-  0 9 1 * * . /path/to/digitalplat.env && python3 /path/to/dp_domian_renew.py
+  0 9 1 * * export DIGITALPLAT_API_TOKEN="你的_API_Key" && python3 /path/to/dp_domian_renew.py
 
 说明：
 - 使用 DigitalPlat API Key（Bearer Token），不保存网站账号密码。
 - 默认读取 API 返回的账户下全部域名。
-- 默认到期前 120 天进入续期窗口。
 - 状态文件用于避免同一到期日重复提交。
-- 尽可能输出注册日期、有效期、剩余天数、预计最早续期日期、状态、注册商、自动续期和 DNS。
-- 若运行环境提供青龙 sendNotify.py，则自动发送完整报告；否则保留在任务日志中。
-- 最早续期日期按“到期日 - DIGITALPLAT_RENEW_BEFORE_DAYS”估算，并非 API 对开放时间的保证。
-- API 路径及请求字段以 DigitalPlat 当前 API 文档和账户权限为准。
+- 最早续期日期按“到期日 - 120 天”估算，并非 API 对开放时间的保证。
+- 域名详情和通知字段以 DigitalPlat API 实际返回内容为准。
 """
 from __future__ import annotations
 
@@ -49,20 +48,22 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
-# ========================= 用户配置（支持 export 环境变量覆盖） =========================
-API_BASE = os.getenv("DIGITALPLAT_API_BASE", "https://domain-api.digitalplat.org/api/v1").rstrip("/")
+# ========================= 用户配置（通常只需设置 API Key） =========================
+# 唯一需要用户自行提供的变量：
 API_TOKEN = os.getenv("DIGITALPLAT_API_TOKEN", "").strip()
-RENEW_BEFORE_DAYS = int(os.getenv("DIGITALPLAT_RENEW_BEFORE_DAYS", "120"))
-RENEWAL_TYPE = os.getenv("DIGITALPLAT_RENEWAL_TYPE", "free").strip()
-RENEWAL_YEARS = int(os.getenv("DIGITALPLAT_RENEWAL_YEARS", "1"))
-TIMEOUT = int(os.getenv("DIGITALPLAT_TIMEOUT", "30"))
-REQUEST_DELAY = float(os.getenv("DIGITALPLAT_REQUEST_DELAY", "0.5"))
-STATE_FILE = Path(os.getenv(
-    "DIGITALPLAT_STATE_FILE",
-    "/app/Dumb-Panel/data/digitalplat/domains-state.json"
-))
-LOG_LEVEL = os.getenv("DIGITALPLAT_LOG_LEVEL", "INFO").upper()
-# ================================================================================
+
+# 以下参数统一内置，普通使用无需修改或 export。
+API_BASE = "https://domain-api.digitalplat.org/api/v1"
+RENEW_BEFORE_DAYS = 120
+RENEWAL_TYPE = "free"
+RENEWAL_YEARS = 1
+TIMEOUT = 30
+REQUEST_DELAY = 0.5
+STATE_FILE = Path("/app/Dumb-Panel/data/digitalplat/domains-state.json")
+LOG_LEVEL = "INFO"
+NOTIFY_ENABLED = True
+# ====================================================================================
+
 
 logging.basicConfig(
     level=getattr(logging, LOG_LEVEL, logging.INFO),
@@ -286,7 +287,7 @@ def domain_report(item: dict[str, Any], domain: str, today: dt.date) -> tuple[st
 
 def send_notification(title: str, content: str) -> None:
     """尽可能调用青龙常见 sendNotify；不可用时保留完整控制台日志。"""
-    if os.getenv("DIGITALPLAT_NOTIFY", "1").strip().lower() in ("0", "false", "no", "off"):
+    if not NOTIFY_ENABLED:
         log.info("通知已按 DIGITALPLAT_NOTIFY 设置关闭")
         return
     try:
