@@ -282,7 +282,7 @@ def main() -> int:
         try:
             try:
                 result = request_json(
-                    "POST", "/domains/" + quote(domain, safe=""),
+                    "POST", "/domains/" + quote(domain, safe="") + "/renew",
                     payload=payload, idempotency_key=idem_key,
                 )
             except RuntimeError as exc:
