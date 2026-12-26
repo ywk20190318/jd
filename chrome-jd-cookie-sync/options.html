@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>京东 Cookie 双面板同步设置</title>
+<style>
+body{font:14px/1.6 system-ui,sans-serif;max-width:720px;margin:32px auto;padding:0 18px;color:#222}
+h1{font-size:22px}fieldset{border:1px solid #ddd;border-radius:10px;margin:18px 0;padding:16px}
+label{display:block;margin:10px 0 4px}input{box-sizing:border-box;width:100%;padding:9px;border:1px solid #bbb;border-radius:6px}
+button{padding:9px 16px;border:0;border-radius:7px;background:#1677d2;color:white;cursor:pointer}
+#status{white-space:pre-wrap;background:#f5f6f7;border-radius:8px;padding:12px;margin-top:16px}
+small{color:#666}
+</style>
+</head>
+<body>
+<h1>京东实际请求 Cookie 双面板同步</h1>
+<p>扩展只监听 <code>https://im-x.jd.com/dsp/np</code> 请求，并读取该请求真正发送的 Cookie 请求头。Cookie 不会输出到控制台。</p>
+<fieldset><legend>呆呆面板</legend>
+<label>面板根地址</label><input id="daidaiUrl" placeholder="http://192.168.1.10:5700">
+<label>App Key</label><input id="daidaiKey" autocomplete="off">
+<label>App Secret</label><input id="daidaiSecret" type="password" autocomplete="new-password">
+</fieldset>
+<fieldset><legend>青龙面板</legend>
+<label>面板根地址</label><input id="qinglongUrl" placeholder="http://192.168.1.20:5700">
+<label>Client ID</label><input id="qinglongId" autocomplete="off">
+<label>Client Secret</label><input id="qinglongSecret" type="password" autocomplete="new-password">
+</fieldset>
+<button id="save">保存配置并授权面板地址</button>
+<div id="status">读取状态中…</div>
+<p><small>安全提示：Cookie 和面板密钥保存在本机 Chrome 扩展存储中。请勿将配置截图或扩展数据分享给他人。</small></p>
+<script src="options.js"></script>
+</body></html>
