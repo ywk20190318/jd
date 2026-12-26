@@ -24,3 +24,11 @@
 - Chrome 扩展的 webRequest 监听只能捕获实际发生的请求。若京东页面没有发出 `/dsp/np` 请求，就不会有 Cookie 可同步。
 - 完整 Cookie 是登录凭据。不要公开分享扩展存储、调试日志或 Cookie。
 - 此目录扩展独立工作，不需要继续运行旧油猴脚本的 Cookie 同步功能；避免两套程序重复写入。
+
+
+## 完整 ZIP 安装包（GitHub Releases）
+
+仓库通过 GitHub Actions 自动打包此目录，并发布为 Release 附件：
+- 文件名：`chrome-jd-cookie-sync-v1.0.0.zip`
+- 解压后，在 Chrome 的 `chrome://extensions/` 开启开发者模式，选择「加载已解压的扩展程序」并选中解压目录。
+- Release 页面： https://github.com/ywk20190318/jd/releases
