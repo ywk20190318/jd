@@ -15,6 +15,7 @@
 // @grant        GM_xmlhttpRequest
 // @grant        GM_registerMenuCommand
 // @connect      *
+// 提示： 用户内网ip 提交到上方 connect  *    比如  将* 改为 192.168.1.2（你的 呆呆 或者 青龙 面板内网ip）
 // ==/UserScript==
 
 (() => {
