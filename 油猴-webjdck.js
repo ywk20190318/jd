@@ -1,13 +1,15 @@
 // ==UserScript==
 // @name         京东 WEBJD_COOKIE 双面板自动同步
 // @namespace    https://github.com/ywk20190318/jd
-// @version      1.3.0
+// @version      1.3.1
 // @description  在 www.jd.com 登录后自动读取当前页面适用的京东 Cookie，统一同步到呆呆面板和青龙的 WEBJD_COOKIE。
 // @author       ywk20190318
 // @match        https://www.jd.com/*
 // @run-at       document-idle
 // @noframes
 // @grant        GM_cookie
+// @grant        GM_getValue
+// @grant        GM_setValue
 // @grant        GM_xmlhttpRequest
 // @grant        GM_registerMenuCommand
 // @connect      *
@@ -38,14 +40,35 @@
   // USER-CONFIG-END：用户配置区结束。
   // =======================================================================
 
+  // 首次运行时把上面的用户变量保存到 Tampermonkey 独立存储。
+  // 后续脚本更新即使替换了代码，也优先读取已保存配置，避免覆盖用户填写的地址和密钥。
+  const CONFIG_STORAGE_KEY = 'WEBJD_COOKIE_USER_CONFIG_V1';
+  const SCRIPT_USER_CONFIG = Object.freeze({
+    DAIDAI_PANEL_URL,
+    DAIDAI_APP_KEY,
+    DAIDAI_APP_SECRET,
+    QINGLONG_PANEL_URL,
+    QINGLONG_CLIENT_ID,
+    QINGLONG_CLIENT_SECRET,
+  });
+  function loadUserConfig() {
+    const saved = GM_getValue(CONFIG_STORAGE_KEY, null);
+    if (saved && typeof saved === 'object') {
+      return Object.assign({}, SCRIPT_USER_CONFIG, saved);
+    }
+    GM_setValue(CONFIG_STORAGE_KEY, SCRIPT_USER_CONFIG);
+    return Object.assign({}, SCRIPT_USER_CONFIG);
+  }
+  const USER_CONFIG = loadUserConfig();
+
   const ENV_NAME = 'WEBJD_COOKIE';
   const REQUEST_TIMEOUT = 15000;
 
   const log = (...args) => console.log('[WEBJD_COOKIE 同步]', ...args);
 
   function panelApiRoot() {
-    const raw = String(DAIDAI_PANEL_URL || '').trim().replace(/\/+$/, '');
-    if (!raw) throw new Error('请先配置 DAIDAI_PANEL_URL');
+    const raw = String(USER_CONFIG.DAIDAI_PANEL_URL || '').trim().replace(/\/+$/, '');
+    if (!raw) throw new Error('请先配置 USER_CONFIG.DAIDAI_PANEL_URL');
     if (!/^https?:\/\//i.test(raw)) {
       throw new Error('呆呆面板网址必须以 http:// 或 https:// 开头');
     }
@@ -170,14 +193,14 @@
   }
 
   async function getAccessToken(apiRoot) {
-    if (!DAIDAI_APP_KEY || DAIDAI_APP_KEY.startsWith('请填写') ||
-        !DAIDAI_APP_SECRET || DAIDAI_APP_SECRET.startsWith('请填写')) {
-      throw new Error('请先在脚本顶部填写 DAIDAI_APP_KEY 和 DAIDAI_APP_SECRET');
+    if (!USER_CONFIG.DAIDAI_APP_KEY || USER_CONFIG.DAIDAI_APP_KEY.startsWith('请填写') ||
+        !USER_CONFIG.DAIDAI_APP_SECRET || USER_CONFIG.DAIDAI_APP_SECRET.startsWith('请填写')) {
+      throw new Error('请先在脚本顶部填写 USER_CONFIG.DAIDAI_APP_KEY 和 USER_CONFIG.DAIDAI_APP_SECRET');
     }
 
     const result = await gmRequest('POST', apiRoot + '/open-api/token', {
-      app_key: DAIDAI_APP_KEY.trim(),
-      app_secret: DAIDAI_APP_SECRET.trim(),
+      app_key: USER_CONFIG.DAIDAI_APP_KEY.trim(),
+      app_secret: USER_CONFIG.DAIDAI_APP_SECRET.trim(),
     });
     const token = result && result.data && result.data.access_token;
     if (!token) throw new Error('获取呆呆面板 Access Token 失败，请检查 App Key / App Secret');
@@ -241,8 +264,8 @@
   }
 
   async function getQinglongToken(root) {
-    const clientId = requireConfigured(QINGLONG_CLIENT_ID, '青龙 Client ID');
-    const clientSecret = requireConfigured(QINGLONG_CLIENT_SECRET, '青龙 Client Secret');
+    const clientId = requireConfigured(USER_CONFIG.QINGLONG_CLIENT_ID, '青龙 Client ID');
+    const clientSecret = requireConfigured(USER_CONFIG.QINGLONG_CLIENT_SECRET, '青龙 Client Secret');
     const query = new URLSearchParams({ client_id: clientId, client_secret: clientSecret });
     const result = await gmRequest('GET', root + '/open/auth/token?' + query.toString());
     const token = result && result.data && result.data.token;
@@ -251,7 +274,7 @@
   }
 
   async function syncToQinglong(current) {
-    const root = panelRoot(QINGLONG_PANEL_URL, '青龙面板');
+    const root = panelRoot(USER_CONFIG.QINGLONG_PANEL_URL, '青龙面板');
     const token = await getQinglongToken(root);
     const query = new URLSearchParams({ searchValue: ENV_NAME });
     const listResult = await gmRequest('GET', root + '/open/envs?' + query.toString(), undefined, token);
@@ -319,6 +342,13 @@
 
   // 手动同步入口：登录后也可随时从 Tampermonkey 菜单重新同步。
   GM_registerMenuCommand('立即同步 WEBJD_COOKIE 到呆呆面板 + 青龙', () => syncCookie(true));
+
+  // 用户以后若主动修改脚本顶部变量，可用此菜单将新值重新保存。
+  GM_registerMenuCommand('保存脚本顶部配置（覆盖已保存配置）', () => {
+    GM_setValue(CONFIG_STORAGE_KEY, SCRIPT_USER_CONFIG);
+    alert('脚本顶部的用户配置已保存。页面即将刷新并使用新配置。');
+    location.reload();
+  });
 
   // 仅在 www.jd.com 页面运行。无痕窗口需先在浏览器扩展设置中允许 Tampermonkey。
   // 轮询等待用户完成登录，首次检测到 pt_pin 后自动同步一次，避免未登录时过早执行。
