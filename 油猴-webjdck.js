@@ -193,8 +193,9 @@
   }
 
   function panelRoot(url, label) {
-    const raw = String(url || '').trim().replace(/\\/+$/, '');
-    if (!raw || !/^https?:\\/\\//i.test(raw)) {
+    let raw = String(url || '').trim();
+    while (raw.endsWith('/')) raw = raw.slice(0, -1);
+    if (!raw.startsWith('http://') && !raw.startsWith('https://')) {
       throw new Error(label + '地址未配置或格式错误');
     }
     return raw;
@@ -287,7 +288,7 @@
     } catch (error) {
       const message = error && error.message ? error.message : String(error);
       console.error('[WEBJD_COOKIE 同步] 读取京东 Cookie 失败：', message);
-      if (manual) alert('读取京东 Cookie 失败：\\n' + message);
+      if (manual) alert('读取京东 Cookie 失败：' + String.fromCharCode(10) + message);
       return;
     }
 
@@ -308,7 +309,8 @@
     });
 
     if (manual) {
-      alert('WEBJD_COOKIE 双面板同步结果\\n京东用户名：' + current.username + '\\n\\n' + messages.join('\\n'));
+      const nl = String.fromCharCode(10);
+      alert('WEBJD_COOKIE 双面板同步结果' + nl + '京东用户名：' + current.username + nl + nl + messages.join(nl));
     }
   }
 
