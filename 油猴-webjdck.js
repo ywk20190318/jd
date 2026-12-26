@@ -1,11 +1,10 @@
 // ==UserScript==
 // @name         京东 WEBJD_COOKIE 双面板自动同步
 // @namespace    https://github.com/ywk20190318/jd
-// @version      1.2.0
-// @description  读取当前京东页面全部 Cookie（包含 thor 等字段），分别同步到呆呆面板和青龙的 WEBJD_COOKIE；同用户名覆盖，不存在则新增。
+// @version      1.3.0
+// @description  在 www.jd.com 登录后自动读取当前页面适用的京东 Cookie，统一同步到呆呆面板和青龙的 WEBJD_COOKIE。
 // @author       ywk20190318
-// @match        https://jd.com/*
-// @match        https://*.jd.com/*
+// @match        https://www.jd.com/*
 // @run-at       document-idle
 // @noframes
 // @grant        GM_cookie
@@ -17,7 +16,8 @@
 (() => {
   'use strict';
 
-  // ==================== 用户配置区：请修改以下三个变量 ====================
+  // ==================== 用户配置区（更新脚本时请保留此区域） ====================
+  // USER-CONFIG-START：以下变量由用户自行填写；后续版本更新不得覆盖此区域。
 
   // 呆呆面板网址，只填站点根地址，不要在末尾添加 /api 或 /api/v1。
   // 示例：http://192.168.1.10:5700
@@ -35,6 +35,7 @@
   const QINGLONG_CLIENT_ID = '请填写青龙_Client_ID';
   const QINGLONG_CLIENT_SECRET = '请填写青龙_Client_Secret';
 
+  // USER-CONFIG-END：用户配置区结束。
   // =======================================================================
 
   const ENV_NAME = 'WEBJD_COOKIE';
@@ -283,10 +284,10 @@
     return '青龙面板：已新增 ' + current.username;
   }
 
-  async function syncCookie(manual = false) {
-    let current;
+  async function syncCookie(manual = false, detectedCookie = null) {
+    let current = detectedCookie;
     try {
-      current = await readCurrentJDCookie();
+      if (!current) current = await readCurrentJDCookie();
     } catch (error) {
       const message = error && error.message ? error.message : String(error);
       console.error('[WEBJD_COOKIE 同步] 读取京东 Cookie 失败：', message);
@@ -316,11 +317,26 @@
     }
   }
 
-  // 自动同步：打开任意京东页面且已登录时执行一次。
-  // 同时提供菜单命令，方便登录/刷新 Cookie 后手动再次同步。
+  // 手动同步入口：登录后也可随时从 Tampermonkey 菜单重新同步。
   GM_registerMenuCommand('立即同步 WEBJD_COOKIE 到呆呆面板 + 青龙', () => syncCookie(true));
 
-  if (location.hostname === 'jd.com' || location.hostname.endsWith('.jd.com')) {
-    window.setTimeout(() => syncCookie(false), 1200);
-  }
+  // 仅在 www.jd.com 页面运行。无痕窗口需先在浏览器扩展设置中允许 Tampermonkey。
+  // 轮询等待用户完成登录，首次检测到 pt_pin 后自动同步一次，避免未登录时过早执行。
+  let autoSyncStarted = false;
+  const loginPoll = window.setInterval(async () => {
+    if (autoSyncStarted) {
+      window.clearInterval(loginPoll);
+      return;
+    }
+    try {
+      const current = await readCurrentJDCookie();
+      if (!current || !current.username || !current.value) return;
+      autoSyncStarted = true;
+      window.clearInterval(loginPoll);
+      log('检测到京东已登录，开始自动同步。');
+      await syncCookie(false, current);
+    } catch (_) {
+      // 未登录或 Cookie 尚未生成时继续等待，不弹出错误提示。
+    }
+  }, 2000);
 })();
