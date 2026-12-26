@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "京东请求 Cookie 双面板同步",
+  "version": "1.0.0",
+  "description": "监听 im-x.jd.com/dsp/np 实际请求的 Cookie，并同步到呆呆面板和青龙。",
+  "permissions": ["webRequest", "storage"],
+  "host_permissions": ["https://im-x.jd.com/*"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "background": { "service_worker": "background.js" },
+  "options_page": "options.html",
+  "action": { "default_title": "京东 Cookie 同步设置" }
+}
