@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         京东 WEBJD_COOKIE 自动同步到呆呆面板
 // @namespace    https://github.com/ywk20190318/jd
-// @version      1.0.0
+// @version      1.1.0
 // @description  读取当前京东页面可用的全部 Cookie（包含 thor 等字段），同步到呆呆面板 WEBJD_COOKIE；同用户名覆盖，不存在则新增。
 // @author       ywk20190318
 // @match        https://jd.com/*
@@ -78,29 +78,6 @@
           reject(new Error('请求呆呆面板超时'));
         },
       });
-    });
-  }
-
-  // 兼容 GM_cookie.list 的 Promise 和 callback 两种调用形式。
-  function listJDCookies() {
-    return new Promise((resolve, reject) => {
-      let settled = false;
-      const finish = (fn, value) => {
-        if (settled) return;
-        settled = true;
-        fn(value);
-      };
-      const callback = (cookies) => finish(resolve, Array.isArray(cookies) ? cookies : []);
-      try {
-        const result = GM_cookie.list({ url: COOKIE_URL }, callback);
-        if (result && typeof result.then === 'function') {
-          result.then((cookies) => callback(cookies)).catch((error) => finish(reject, error));
-        } else if (Array.isArray(result)) {
-          callback(result);
-        }
-      } catch (error) {
-        finish(reject, error);
-      }
     });
   }
 
