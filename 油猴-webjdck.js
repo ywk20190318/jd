@@ -270,7 +270,9 @@
         value: current.value,
         remarks: current.username,
       }, token);
-      return '青龙面板：已覆盖 ' + current.username + '（ID ' + target.id + '）';
+      // 若原变量处于禁用状态，也一并启用，确保新 Cookie 可被任务读取。
+      await gmRequest('PUT', root + '/open/envs/enable', [Number(target.id)], token);
+      return '青龙面板：已覆盖并启用 ' + current.username + '（ID ' + target.id + '）';
     }
 
     await gmRequest('POST', root + '/open/envs', [{
