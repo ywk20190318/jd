@@ -1,7 +1,9 @@
 // ==UserScript==
 // @name         京东 WEBJD_COOKIE 双面板自动同步
+// @version      1.3.3
+// @updateURL    https://raw.githubusercontent.com/ywk20190318/jd/main/%E6%B2%B9%E7%8C%B4-webjdck-daidai_or_qinglong.js
+// @downloadURL  https://raw.githubusercontent.com/ywk20190318/jd/main/%E6%B2%B9%E7%8C%B4-webjdck-daidai_or_qinglong.js
 // @namespace    https://github.com/ywk20190318/jd
-// @version      1.3.2
 // @description  打开京东页面 5 秒后读取 Cookie，以 pin/pt_pin 识别账号并同步到呆呆面板和青龙。
 // @author       ywk20190318
 // @match        https://www.jd.com/*
