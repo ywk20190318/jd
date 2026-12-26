@@ -2,7 +2,7 @@
 // @name         京东 WEBJD_COOKIE 自动同步到呆呆面板
 // @namespace    https://github.com/ywk20190318/jd
 // @version      1.0.0
-// @description  自动读取当前京东登录账号的 pt_key / pt_pin，同步到呆呆面板 WEBJD_COOKIE；同用户名覆盖，不存在则新增。
+// @description  读取当前京东页面可用的全部 Cookie（包含 thor 等字段），同步到呆呆面板 WEBJD_COOKIE；同用户名覆盖，不存在则新增。
 // @author       ywk20190318
 // @match        https://jd.com/*
 // @match        https://*.jd.com/*
@@ -32,7 +32,6 @@
   // =======================================================================
 
   const ENV_NAME = 'WEBJD_COOKIE';
-  const COOKIE_URL = 'https://www.jd.com/';
   const REQUEST_TIMEOUT = 15000;
 
   const log = (...args) => console.log('[WEBJD_COOKIE 同步]', ...args);
@@ -125,29 +124,65 @@
   }
 
   async function readCurrentJDCookie() {
+    // 使用当前京东页面 URL 查询浏览器实际会发送给该页面的 Cookie。
+    // GM_cookie 可以读取 HttpOnly Cookie；document.cookie 仅作为补充。
     let cookies = [];
     try {
-      cookies = await listJDCookies();
+      cookies = await new Promise((resolve, reject) => {
+        let settled = false;
+        const finish = (fn, value) => {
+          if (settled) return;
+          settled = true;
+          fn(value);
+        };
+        const callback = (items) => finish(resolve, Array.isArray(items) ? items : []);
+        try {
+          const result = GM_cookie.list({ url: location.href }, callback);
+          if (result && typeof result.then === 'function') {
+            result.then((items) => callback(items)).catch((error) => finish(reject, error));
+          } else if (Array.isArray(result)) {
+            callback(result);
+          }
+        } catch (error) {
+          finish(reject, error);
+        }
+      });
     } catch (error) {
-      log('GM_cookie 读取失败，尝试读取当前页面可见 Cookie：', error.message || error);
+      log('GM_cookie 读取失败，将尝试读取当前页面可见 Cookie：', error.message || error);
     }
 
-    const cookieMap = Object.fromEntries(cookies.map((item) => [item.name, item.value]));
-    const fallback = cookieFromDocument();
-    const ptKey = cookieMap.pt_key || fallback.pt_key;
-    const ptPin = cookieMap.pt_pin || fallback.pt_pin;
+    // 以 Cookie 名称去重，GM_cookie 返回值优先；再补入 document.cookie 可见字段。
+    const cookieMap = new Map();
+    for (const item of cookies) {
+      if (item && item.name && item.value !== undefined) {
+        cookieMap.set(String(item.name), String(item.value));
+      }
+    }
+    for (const part of String(document.cookie || '').split(';')) {
+      const index = part.indexOf('=');
+      if (index < 0) continue;
+      const name = part.slice(0, index).trim();
+      const value = part.slice(index + 1).trim();
+      if (name && !cookieMap.has(name)) cookieMap.set(name, value);
+    }
 
-    if (!ptKey || !ptPin) {
-      throw new Error('未读取到完整的京东登录 Cookie（pt_key / pt_pin）。请确认已登录京东，并使用支持 GM_cookie 的 Tampermonkey。');
+    const ptPin = cookieMap.get('pt_pin');
+    if (!ptPin) {
+      throw new Error('已读取 Cookie，但没有找到 pt_pin，无法可靠识别京东用户名。请确认京东账号已登录，并授予 Tampermonkey 读取 Cookie 的权限。');
     }
 
     const username = decodePin(ptPin);
     if (!username) throw new Error('读取到的 pt_pin 为空，无法识别京东用户名');
 
-    return {
-      username,
-      value: 'pt_key=' + ptKey + ';pt_pin=' + ptPin + ';',
-    };
+    // 保留当前页面可用的全部京东 Cookie，不再只拼接 pt_key / pt_pin。
+    // 例如 thor、thor.*、pt_key、pt_pin 及其他 Cookie 均会一并写入。
+    const value = Array.from(cookieMap, ([name, cookieValue]) => name + '=' + cookieValue).join('; ') + ';';
+    if (!value || !cookieMap.has('thor')) {
+      log('提醒：当前页面 Cookie 列表中未发现 thor；仍将同步本次实际读取到的全部 Cookie。');
+    }
+    log('已读取 ' + cookieMap.size + ' 项 Cookie，识别用户名：' + username);
+
+    return { username, value };
   }
 
   async function getAccessToken(apiRoot) {
