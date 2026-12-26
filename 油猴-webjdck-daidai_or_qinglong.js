@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         京东 WEBJD_COOKIE 双面板自动同步
 // @namespace    https://github.com/ywk20190318/jd
-// @version      1.3.1
-// @description  在 www.jd.com 登录后自动读取当前页面适用的京东 Cookie，统一同步到呆呆面板和青龙的 WEBJD_COOKIE。
+// @version      1.3.2
+// @description  打开京东页面 5 秒后读取 Cookie，以 pin/pt_pin 识别账号并同步到呆呆面板和青龙。
 // @author       ywk20190318
 // @match        https://www.jd.com/*
 // @run-at       document-idle
@@ -173,13 +173,14 @@
       if (name && !cookieMap.has(name)) cookieMap.set(name, value);
     }
 
-    const ptPin = cookieMap.get('pt_pin');
-    if (!ptPin) {
-      throw new Error('已读取 Cookie，但没有找到 pt_pin，无法可靠识别京东用户名。请确认京东账号已登录，并授予 Tampermonkey 读取 Cookie 的权限。');
+    // 新版京东可能只提供 pin；优先使用 pin，兼容传统 pt_pin。
+    const pinValue = cookieMap.get('pin') || cookieMap.get('pt_pin');
+    if (!pinValue) {
+      throw new Error('已读取 Cookie，但没有找到 pin 或 pt_pin，无法识别京东用户名。请确认账号已登录，并检查 Tampermonkey 的 Cookie 读取权限。');
     }
 
-    const username = decodePin(ptPin);
-    if (!username) throw new Error('读取到的 pt_pin 为空，无法识别京东用户名');
+    const username = decodePin(pinValue);
+    if (!username) throw new Error('读取到的 pin / pt_pin 为空，无法识别京东用户名');
 
     // 保留当前页面可用的全部京东 Cookie，不再只拼接 pt_key / pt_pin。
     // 例如 thor、thor.*、pt_key、pt_pin 及其他 Cookie 均会一并写入。
@@ -207,9 +208,15 @@
     return token;
   }
 
-  function extractPin(value) {
-    const match = String(value || '').match(/(?:^|;)\s*pt_pin=([^;]+)/i);
-    return match ? decodePin(match[1]) : '';
+  function extractUsername(value) {
+    const fields = {};
+    for (const part of String(value || '').split(';')) {
+      const index = part.indexOf('=');
+      if (index < 0) continue;
+      const key = part.slice(0, index).trim().toLowerCase();
+      if (key === 'pin' || key === 'pt_pin') fields[key] = part.slice(index + 1).trim();
+    }
+    return decodePin(fields.pin || fields.pt_pin || '');
   }
 
   function normalizeUsername(value) {
@@ -241,7 +248,7 @@
     const username = normalizeUsername(current.username);
     const matches = records
       .filter((item) => normalizeUsername(item.remarks) === username ||
-        normalizeUsername(extractPin(item.value)) === username)
+        normalizeUsername(extractUsername(item.value)) === username)
       .sort((a, b) => Number(a.id) - Number(b.id));
 
     if (matches.length > 0) {
@@ -283,7 +290,7 @@
     const username = normalizeUsername(current.username);
     const matches = records
       .filter((item) => normalizeUsername(item.remarks) === username ||
-        normalizeUsername(extractPin(item.value)) === username)
+        normalizeUsername(extractUsername(item.value)) === username)
       .sort((a, b) => Number(a.id) - Number(b.id));
 
     if (matches.length > 0) {
@@ -307,18 +314,27 @@
     return '青龙面板：已新增 ' + current.username;
   }
 
+  let syncInProgress = false;
+
   async function syncCookie(manual = false, detectedCookie = null) {
+    if (syncInProgress) {
+      updateFloating('同步进行中', '请等待当前同步完成。');
+      return;
+    }
+    syncInProgress = true;
     let current = detectedCookie;
     try {
+      updateFloating('正在读取京东 Cookie', '正在识别 pin / pt_pin…');
       if (!current) current = await readCurrentJDCookie();
     } catch (error) {
       const message = error && error.message ? error.message : String(error);
       console.error('[WEBJD_COOKIE 同步] 读取京东 Cookie 失败：', message);
-      if (manual) alert('读取京东 Cookie 失败：' + String.fromCharCode(10) + message);
+      updateFloating('读取失败', message);
+      syncInProgress = false;
       return;
     }
 
-    // 两个面板独立执行：任一面板失败都不会阻止另一个面板同步。
+    updateFloating('正在同步：' + current.username, '呆呆面板：同步中…\n青龙面板：同步中…');
     const tasks = await Promise.allSettled([
       syncToDaidai(current),
       syncToQinglong(current),
@@ -333,11 +349,10 @@
       console.error('[WEBJD_COOKIE 同步] ' + labels[index] + '失败：', reason);
       return '✗ ' + labels[index] + '：' + reason;
     });
-
-    if (manual) {
-      const nl = String.fromCharCode(10);
-      alert('WEBJD_COOKIE 双面板同步结果' + nl + '京东用户名：' + current.username + nl + nl + messages.join(nl));
-    }
+    const allOk = tasks.every((result) => result.status === 'fulfilled');
+    updateFloating(allOk ? '同步完成' : '同步未完全成功',
+      '京东账号：' + current.username + '\n' + messages.join('\n'));
+    syncInProgress = false;
   }
 
   // 手动同步入口：登录后也可随时从 Tampermonkey 菜单重新同步。
@@ -350,23 +365,68 @@
     location.reload();
   });
 
-  // 仅在 www.jd.com 页面运行。无痕窗口需先在浏览器扩展设置中允许 Tampermonkey。
-  // 轮询等待用户完成登录，首次检测到 pt_pin 后自动同步一次，避免未登录时过早执行。
-  let autoSyncStarted = false;
-  const loginPoll = window.setInterval(async () => {
-    if (autoSyncStarted) {
-      window.clearInterval(loginPoll);
-      return;
-    }
-    try {
-      const current = await readCurrentJDCookie();
-      if (!current || !current.username || !current.value) return;
-      autoSyncStarted = true;
-      window.clearInterval(loginPoll);
-      log('检测到京东已登录，开始自动同步。');
-      await syncCookie(false, current);
-    } catch (_) {
-      // 未登录或 Cookie 尚未生成时继续等待，不弹出错误提示。
-    }
-  }, 2000);
+  // 网页右下角悬浮状态窗：展示自动同步倒计时、账号及两个面板的执行结果。
+  let floatingPanel;
+  let floatingStatus;
+  let floatingDetail;
+
+  function updateFloating(status, detail) {
+    if (!floatingPanel) createFloatingPanel();
+    floatingStatus.textContent = status || '';
+    floatingDetail.textContent = detail || '';
+  }
+
+  function createFloatingPanel() {
+    if (floatingPanel || !document.body) return;
+    const panel = document.createElement('div');
+    panel.id = 'webjd-cookie-sync-panel';
+    panel.style.cssText = [
+      'position:fixed', 'right:18px', 'bottom:18px', 'z-index:2147483647',
+      'width:310px', 'max-width:calc(100vw - 36px)', 'box-sizing:border-box',
+      'padding:14px', 'border:1px solid rgba(120,130,145,.45)',
+      'border-radius:12px', 'background:#fff', 'color:#202124',
+      'box-shadow:0 6px 24px rgba(0,0,0,.22)',
+      'font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif'
+    ].join(';');
+    const heading = document.createElement('div');
+    heading.textContent = '京东 Cookie 双面板同步';
+    heading.style.cssText = 'font-size:14px;font-weight:700;margin-bottom:7px;';
+    const status = document.createElement('div');
+    status.style.cssText = 'font-weight:600;margin-bottom:6px;color:#1769aa;';
+    const detail = document.createElement('pre');
+    detail.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 10px;font:12px/1.55 inherit;color:#444;';
+    const actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;';
+    const syncButton = document.createElement('button');
+    syncButton.type = 'button';
+    syncButton.textContent = '立即同步';
+    syncButton.style.cssText = 'border:0;border-radius:7px;padding:6px 12px;background:#1677d2;color:#fff;cursor:pointer;';
+    syncButton.addEventListener('click', () => syncCookie(true));
+    const closeButton = document.createElement('button');
+    closeButton.type = 'button';
+    closeButton.textContent = '隐藏';
+    closeButton.style.cssText = 'border:0;background:transparent;color:#666;cursor:pointer;padding:6px;';
+    closeButton.addEventListener('click', () => { panel.style.display = 'none'; });
+    actions.append(syncButton, closeButton);
+    panel.append(heading, status, detail, actions);
+    document.body.appendChild(panel);
+    floatingPanel = panel;
+    floatingStatus = status;
+    floatingDetail = detail;
+  }
+
+  // 页面打开 5 秒后执行一次；悬浮窗显示倒计时和最终结果。
+  createFloatingPanel();
+  let secondsLeft = 5;
+  updateFloating('5 秒后自动同步', '将使用 pin 识别账号，并同步 WEBJD_COOKIE。');
+  const countdownTimer = window.setInterval(() => {
+    secondsLeft -= 1;
+    if (secondsLeft > 0) updateFloating(secondsLeft + ' 秒后自动同步', '将使用 pin 识别账号，并同步 WEBJD_COOKIE。');
+    else window.clearInterval(countdownTimer);
+  }, 1000);
+  window.setTimeout(() => {
+    window.clearInterval(countdownTimer);
+    log('页面打开 5 秒，开始自动同步。');
+    syncCookie(false);
+  }, 5000);
 })();
