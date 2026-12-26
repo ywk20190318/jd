@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         京东 WEBJD_COOKIE 自动同步到呆呆面板
+// @name         京东 WEBJD_COOKIE 双面板自动同步
 // @namespace    https://github.com/ywk20190318/jd
-// @version      1.1.0
-// @description  读取当前京东页面可用的全部 Cookie（包含 thor 等字段），同步到呆呆面板 WEBJD_COOKIE；同用户名覆盖，不存在则新增。
+// @version      1.2.0
+// @description  读取当前京东页面全部 Cookie（包含 thor 等字段），分别同步到呆呆面板和青龙的 WEBJD_COOKIE；同用户名覆盖，不存在则新增。
 // @author       ywk20190318
 // @match        https://jd.com/*
 // @match        https://*.jd.com/*
@@ -28,6 +28,12 @@
 
   // 对应应用的 App Secret。建议该应用仅授予 envs（环境变量）权限。
   const DAIDAI_APP_SECRET = '请填写你的_App_Secret';
+
+  // 青龙面板配置：系统设置 -> 应用设置 -> 添加应用，授予「环境变量」权限。
+  // 示例：http://192.168.1.20:5700
+  const QINGLONG_PANEL_URL = 'http://127.0.0.1:5700';
+  const QINGLONG_CLIENT_ID = '请填写青龙_Client_ID';
+  const QINGLONG_CLIENT_SECRET = '请填写青龙_Client_Secret';
 
   // =======================================================================
 
@@ -186,60 +192,129 @@
     return decodePin(value).replace(/^["']|["']$/g, '').trim();
   }
 
+  function panelRoot(url, label) {
+    const raw = String(url || '').trim().replace(/\\/+$/, '');
+    if (!raw || !/^https?:\\/\\//i.test(raw)) {
+      throw new Error(label + '地址未配置或格式错误');
+    }
+    return raw;
+  }
+
+  function requireConfigured(value, label) {
+    const text = String(value || '').trim();
+    if (!text || text.startsWith('请填写')) throw new Error('请先配置' + label);
+    return text;
+  }
+
+  async function syncToDaidai(current) {
+    const apiRoot = panelApiRoot();
+    const token = await getAccessToken(apiRoot);
+    const query = new URLSearchParams({ keyword: ENV_NAME, all: '1' });
+    const listResult = await gmRequest('GET', apiRoot + '/envs?' + query.toString(), undefined, token);
+    const records = (Array.isArray(listResult.data) ? listResult.data : [])
+      .filter((item) => item && item.name === ENV_NAME);
+    const username = normalizeUsername(current.username);
+    const matches = records
+      .filter((item) => normalizeUsername(item.remarks) === username ||
+        normalizeUsername(extractPin(item.value)) === username)
+      .sort((a, b) => Number(a.id) - Number(b.id));
+
+    if (matches.length > 0) {
+      const target = matches[0];
+      await gmRequest('PUT', apiRoot + '/envs/' + encodeURIComponent(target.id), {
+        value: current.value,
+        remarks: current.username,
+        enabled: true,
+      }, token);
+      return '呆呆面板：已覆盖 ' + current.username + '（ID ' + target.id + '）';
+    }
+
+    await gmRequest('POST', apiRoot + '/envs', {
+      name: ENV_NAME,
+      value: current.value,
+      remarks: current.username,
+      enabled: true,
+    }, token);
+    return '呆呆面板：已新增 ' + current.username;
+  }
+
+  async function getQinglongToken(root) {
+    const clientId = requireConfigured(QINGLONG_CLIENT_ID, '青龙 Client ID');
+    const clientSecret = requireConfigured(QINGLONG_CLIENT_SECRET, '青龙 Client Secret');
+    const query = new URLSearchParams({ client_id: clientId, client_secret: clientSecret });
+    const result = await gmRequest('GET', root + '/open/auth/token?' + query.toString());
+    const token = result && result.data && result.data.token;
+    if (!token) throw new Error('获取青龙 Token 失败，请检查 Client ID / Client Secret 和应用权限');
+    return token;
+  }
+
+  async function syncToQinglong(current) {
+    const root = panelRoot(QINGLONG_PANEL_URL, '青龙面板');
+    const token = await getQinglongToken(root);
+    const query = new URLSearchParams({ searchValue: ENV_NAME });
+    const listResult = await gmRequest('GET', root + '/open/envs?' + query.toString(), undefined, token);
+    const records = (Array.isArray(listResult.data) ? listResult.data : [])
+      .filter((item) => item && item.name === ENV_NAME);
+    const username = normalizeUsername(current.username);
+    const matches = records
+      .filter((item) => normalizeUsername(item.remarks) === username ||
+        normalizeUsername(extractPin(item.value)) === username)
+      .sort((a, b) => Number(a.id) - Number(b.id));
+
+    if (matches.length > 0) {
+      const target = matches[0];
+      await gmRequest('PUT', root + '/open/envs', {
+        id: Number(target.id),
+        name: ENV_NAME,
+        value: current.value,
+        remarks: current.username,
+      }, token);
+      return '青龙面板：已覆盖 ' + current.username + '（ID ' + target.id + '）';
+    }
+
+    await gmRequest('POST', root + '/open/envs', [{
+      name: ENV_NAME,
+      value: current.value,
+      remarks: current.username,
+    }], token);
+    return '青龙面板：已新增 ' + current.username;
+  }
+
   async function syncCookie(manual = false) {
+    let current;
     try {
-      const current = await readCurrentJDCookie();
-      const apiRoot = panelApiRoot();
-      const token = await getAccessToken(apiRoot);
-
-      // keyword 是模糊搜索，因此必须再按 name 精确过滤，避免误操作其他变量。
-      const query = new URLSearchParams({ keyword: ENV_NAME, all: '1' });
-      const listResult = await gmRequest('GET', apiRoot + '/envs?' + query.toString(), undefined, token);
-      const records = (Array.isArray(listResult.data) ? listResult.data : [])
-        .filter((item) => item && item.name === ENV_NAME);
-
-      const username = normalizeUsername(current.username);
-      const matches = records
-        .filter((item) => normalizeUsername(item.remarks) === username ||
-          normalizeUsername(extractPin(item.value)) === username)
-        .sort((a, b) => Number(a.id) - Number(b.id));
-
-      if (matches.length > 0) {
-        // 不检查 Cookie 是否过期，也不因记录当前处于禁用状态而跳过。
-        // 更新命中的第一条记录并启用它；不会删除或改动其他用户名的记录。
-        const target = matches[0];
-        await gmRequest('PUT', apiRoot + '/envs/' + encodeURIComponent(target.id), {
-          value: current.value,
-          remarks: current.username,
-          enabled: true,
-        }, token);
-        log('已覆盖同用户名记录：' + current.username + '（记录 ID：' + target.id + '）');
-        if (matches.length > 1) {
-          log('提示：发现 ' + matches.length + ' 条同用户名记录，本次仅更新 ID 最小的一条，其余记录未改动。');
-        }
-      } else {
-        await gmRequest('POST', apiRoot + '/envs', {
-          name: ENV_NAME,
-          value: current.value,
-          remarks: current.username,
-          enabled: true,
-        }, token);
-        log('已新增 WEBJD_COOKIE：' + current.username);
-      }
-
-      if (manual) {
-        alert('WEBJD_COOKIE 同步成功\n京东用户名：' + current.username);
-      }
+      current = await readCurrentJDCookie();
     } catch (error) {
       const message = error && error.message ? error.message : String(error);
-      console.error('[WEBJD_COOKIE 同步] 失败：', message);
-      if (manual) alert('WEBJD_COOKIE 同步失败：\n' + message);
+      console.error('[WEBJD_COOKIE 同步] 读取京东 Cookie 失败：', message);
+      if (manual) alert('读取京东 Cookie 失败：\\n' + message);
+      return;
+    }
+
+    // 两个面板独立执行：任一面板失败都不会阻止另一个面板同步。
+    const tasks = await Promise.allSettled([
+      syncToDaidai(current),
+      syncToQinglong(current),
+    ]);
+    const labels = ['呆呆面板', '青龙面板'];
+    const messages = tasks.map((result, index) => {
+      if (result.status === 'fulfilled') {
+        log(result.value);
+        return '✓ ' + result.value;
+      }
+      const reason = result.reason && result.reason.message ? result.reason.message : String(result.reason);
+      console.error('[WEBJD_COOKIE 同步] ' + labels[index] + '失败：', reason);
+      return '✗ ' + labels[index] + '：' + reason;
+    });
+
+    if (manual) {
+      alert('WEBJD_COOKIE 双面板同步结果\\n京东用户名：' + current.username + '\\n\\n' + messages.join('\\n'));
     }
   }
 
   // 自动同步：打开任意京东页面且已登录时执行一次。
   // 同时提供菜单命令，方便登录/刷新 Cookie 后手动再次同步。
-  GM_registerMenuCommand('立即同步 WEBJD_COOKIE 到呆呆面板', () => syncCookie(true));
+  GM_registerMenuCommand('立即同步 WEBJD_COOKIE 到呆呆面板 + 青龙', () => syncCookie(true));
 
   if (location.hostname === 'jd.com' || location.hostname.endsWith('.jd.com')) {
     window.setTimeout(() => syncCookie(false), 1200);
