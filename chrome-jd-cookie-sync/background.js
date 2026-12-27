@@ -150,18 +150,21 @@ async function readCurrentJDCookie(tab) {
 }
 
 async function getAccessToken(apiRoot, config) {
+  await setStatus("正在获取面板令牌", "步骤 2/4：正在请求呆呆面板 /open-api/token…");
   const result = await panelRequest("POST", apiRoot + "/open-api/token", {
     app_key: required(config.daidaiKey, "呆呆面板 App Key").trim(),
     app_secret: required(config.daidaiSecret, "呆呆面板 App Secret").trim()
   });
   const token = result && result.data && result.data.access_token;
   if (!token) throw new Error("获取呆呆面板 Access Token 失败，请检查 App Key / App Secret");
+  await setStatus("面板令牌获取成功", "步骤 2/4：Access Token 已获取，准备查询 WEBJD_COOKIE。");
   return token;
 }
 
 async function syncToDaidai(current, config) {
   const apiRoot = panelApiRoot(config);
   const token = await getAccessToken(apiRoot, config);
+  await setStatus("正在查询面板账号", "步骤 3/4：正在查询呆呆面板中的 WEBJD_COOKIE 环境变量…");
   const query = new URLSearchParams({ keyword: ENV_NAME, all: "1" });
   const listResult = await panelRequest(
     "GET", apiRoot + "/envs?" + query.toString(), undefined, token
@@ -174,8 +177,10 @@ async function syncToDaidai(current, config) {
       normalizeUsername(extractUsername(item.value)) === username)
     .sort((a, b) => Number(a.id) - Number(b.id));
 
+  await setStatus("账号匹配完成", "步骤 3/4：面板中找到 " + records.length + " 条 WEBJD_COOKIE，当前账号匹配到 " + matches.length + " 条。");
   if (matches.length > 0) {
     const target = matches[0];
+    await setStatus("正在更新 Cookie", "步骤 4/4：正在覆盖账号 " + current.username + "（环境变量 ID " + target.id + "）…");
     await panelRequest("PUT", apiRoot + "/envs/" + encodeURIComponent(target.id), {
       value: current.value,
       remarks: current.username,
@@ -184,6 +189,7 @@ async function syncToDaidai(current, config) {
     return "呆呆面板：已覆盖 " + current.username + "（ID " + target.id + "）";
   }
 
+  await setStatus("正在新增 Cookie", "步骤 4/4：面板中没有该账号，正在新增 " + current.username + "…");
   await panelRequest("POST", apiRoot + "/envs", {
     name: ENV_NAME,
     value: current.value,
@@ -201,13 +207,14 @@ async function syncCookie(manual = false, sourceTab = null) {
   syncInProgress = true;
   let current;
   try {
-    await setStatus("正在读取京东 Cookie", "读取 " + COOKIE_SOURCE_URL + " 适用的 Cookie（包含 HttpOnly）…");
+    await setStatus("正在读取京东 Cookie", "步骤 1/4：正在定位当前窗口的 Cookie Store，并读取 " + COOKIE_SOURCE_URL + " 适用的 Cookie（包括 HttpOnly）…");
     current = await readCurrentJDCookie(sourceTab);
+    await setStatus("京东 Cookie 读取成功", "步骤 1/4：已识别账号 " + current.username + "；读取到 " + current.count + " 项 Cookie；来源窗口：" + (current.incognito ? "无痕" : "普通") + "。");
     const data = await chrome.storage.local.get(STORAGE.config);
     const config = data[STORAGE.config] || {};
-    await setStatus("正在同步", "京东账号：" + current.username + "\nCookie 条目：" + current.count + "\n目标：呆呆面板");
+    await setStatus("准备上传", "已完成 Cookie 读取，准备向呆呆面板上传。\n账号：" + current.username + "\nCookie 条目：" + current.count + "\n窗口：" + (current.incognito ? "无痕" : "普通"));
     const result = await syncToDaidai(current, config);
-    await setStatus("同步完成", "京东账号：" + current.username + "\n" + result);
+    await setStatus("同步完成", "步骤 4/4：上传成功。\n京东账号：" + current.username + "\n窗口：" + (current.incognito ? "无痕" : "普通") + "\n" + result);
     await notify("京东 Cookie 同步完成", "账号：" + current.username + "\n" + result);
   } catch (error) {
     const message = error?.message || String(error);
