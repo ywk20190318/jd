@@ -4,7 +4,7 @@
 
 ## 功能
 - 使用 Chrome Cookies API 读取 `https://im-x.jd.com/dsp/np?` 实际请求适用的 Cookie，包含 HttpOnly。
-- 根据触发京东标签页定位 Cookie Store，支持普通窗口和无痕窗口（需在扩展管理页允许无痕模式）。
+- 采用 Manifest V3 的 incognito split 模式，普通与无痕窗口各自运行独立 service worker；Cookies API 从当前扩展上下文读取对应窗口的 Cookie Store。无痕模式需在扩展管理页手动允许。
 - 以 `pin` / `pt_pin` 识别账号，Cookie 只读取一次。
 - 分别保留原油猴脚本中的呆呆面板与青龙面板 API、认证、账号匹配和新增/更新逻辑。
 - 进度弹窗和设置页实时显示 Cookie 读取、面板令牌、查询、匹配、更新/新增及各面板结果。
