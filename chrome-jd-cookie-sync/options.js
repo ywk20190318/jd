@@ -46,9 +46,21 @@ document.getElementById("syncNow").addEventListener("click", async () => {
     status.textContent = "请先填写并保存呆呆面板地址、App Key 和 App Secret。";
     return;
   }
-  status.textContent = "已提交同步请求，正在读取京东 Cookie…";
+  status.textContent = "正在查找当前窗口中已登录的京东标签页…";
   try {
-    await chrome.runtime.sendMessage({ type: "JD_COOKIE_SYNC_NOW" });
+    const tabs = await chrome.tabs.query({ url: ["https://*.jd.com/*"] });
+    const incognitoContext = Boolean(chrome.extension.inIncognitoContext);
+    const candidates = tabs.filter(tab => Boolean(tab.incognito) === incognitoContext)
+      .sort((a, b) => Number(Boolean(b.active)) - Number(Boolean(a.active)) ||
+        Number(b.lastAccessed || 0) - Number(a.lastAccessed || 0));
+    if (!candidates.length) {
+      status.textContent = incognitoContext
+        ? "当前无痕窗口没有已打开的京东页面。请先在此无痕窗口登录京东并打开京东页面。"
+        : "当前普通窗口没有已打开的京东页面。请先登录京东并打开京东页面。";
+      return;
+    }
+    status.textContent = "已找到京东标签页，正在读取对应窗口的 Cookie…";
+    await chrome.runtime.sendMessage({ type: "JD_COOKIE_SYNC_NOW", tabId: candidates[0].id });
   } catch (error) {
     status.textContent = "无法启动同步：" + (error?.message || String(error));
   }
