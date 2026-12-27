@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "京东 Cookie 双面板同步",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "从当前京东标签页所属 Cookie Store 读取完整 Cookie（包括 HttpOnly），按账号同步到呆呆面板和/或青龙面板。",
   "permissions": ["cookies", "storage", "notifications"],
   "host_permissions": [
@@ -11,7 +11,7 @@
     "http://*/*",
     "https://*/*"
   ],
-  "incognito": "spanning",
+  "incognito": "split",
   "background": {"service_worker": "background.js"},
   "options_page": "options.html",
   "content_scripts": [{
