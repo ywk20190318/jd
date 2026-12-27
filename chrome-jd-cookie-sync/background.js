@@ -1,12 +1,24 @@
-/* 京东实际请求 Cookie 捕获与双面板同步
- * 由 www.jd.com 页面触发，按 im-x.jd.com/dsp/np URL 读取 Cookie；不记录明文到控制台。
+/* 京东 Cookie 捕获与呆呆面板同步
+ * API 同步流程以 webjdck-daidai_or_qinglong.js 中已验证的呆呆面板逻辑为准。
+ * Chrome cookies API 负责读取目标请求 URL 适用的 Cookie（包含 HttpOnly）。
  */
-const ENV_NAME = "WEBJD_COOKIE";
-const STORAGE = { config: "config", status: "status", pending: "pendingCookie" };
+"use strict";
 
-async function notify(title, message, id = "jd-cookie-sync") {
+const ENV_NAME = "WEBJD_COOKIE";
+const COOKIE_SOURCE_URL = "https://im-x.jd.com/dsp/np?";
+const REQUEST_TIMEOUT = 15000;
+const STORAGE = { config: "config", status: "status" };
+let syncInProgress = false;
+
+async function setStatus(status, detail) {
+  await chrome.storage.local.set({
+    [STORAGE.status]: { status, detail: String(detail || ""), time: Date.now() }
+  });
+}
+
+async function notify(title, message) {
   try {
-    await chrome.notifications.create(id, {
+    await chrome.notifications.create({
       type: "basic",
       iconUrl: chrome.runtime.getURL("notification.svg"),
       title,
@@ -17,180 +29,189 @@ async function notify(title, message, id = "jd-cookie-sync") {
     console.warn("通知显示失败：", error?.message || String(error));
   }
 }
-const logStatus = async (status, detail) => {
-  await chrome.storage.local.set({ [STORAGE.status]: { status, detail, time: Date.now() } });
-};
 
 function decodePin(value) {
-  try { return decodeURIComponent(String(value || "")).trim(); }
-  catch { return String(value || "").trim(); }
+  const raw = String(value || "").trim();
+  try { return decodeURIComponent(raw).trim(); }
+  catch { return raw; }
 }
-function getUsername(cookie) {
-  const fields = {};
-  for (const part of String(cookie || "").split(";")) {
-    const i = part.indexOf("=");
-    if (i < 0) continue;
-    const k = part.slice(0, i).trim().toLowerCase();
-    if (k === "pin" || k === "pt_pin") fields[k] = part.slice(i + 1).trim();
-  }
-  return decodePin(fields.pin || fields.pt_pin || "");
-}
+
 function normalizeUsername(value) {
   return decodePin(value).replace(/^["']|["']$/g, "").trim();
 }
-function extractUsername(value) { return getUsername(value); }
-function required(value, label) {
-  const s = String(value || "").trim();
-  if (!s || s.startsWith("请填写")) throw new Error("请先配置 " + label);
-  return s;
-}
-function root(value, label) {
-  const s = String(value || "").trim().replace(/\/+$/, "");
-  if (!/^https?:\/\//i.test(s)) throw new Error(label + "地址格式错误");
-  return s;
-}
-async function request(url, options = {}) {
-  const response = await fetch(url, options);
-  let body = {};
-  try { body = await response.json(); } catch {}
-  if (!response.ok) throw new Error(body.error || body.message || ("HTTP " + response.status));
-  return body;
-}
-async function syncDaidai(cookie, username, config) {
-  const api = root(config.daidaiUrl, "呆呆面板").replace(/\/api(?:\/v1)?$/i, "") + "/api/v1";
-  const tokenResult = await request(api + "/open-api/token", {
-    method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({
-      app_key: required(config.daidaiKey, "呆呆 App Key"),
-      app_secret: required(config.daidaiSecret, "呆呆 App Secret")
-    })
-  });
-  const token = tokenResult?.data?.access_token;
-  if (!token) throw new Error("呆呆面板获取 Access Token 失败");
-  const headers = { Accept: "application/json", Authorization: "Bearer " + token };
-  const query = new URLSearchParams({ keyword: ENV_NAME, all: "1" });
-  const list = await request(api + "/envs?" + query, { headers });
-  const records = Array.isArray(list.data) ? list.data.filter(x => x?.name === ENV_NAME) : [];
-  const matches = records.filter(x =>
-    normalizeUsername(x.remarks) === username ||
-    normalizeUsername(extractUsername(x.value)) === username
-  ).sort((a, b) => Number(a.id) - Number(b.id));
-  if (matches.length) {
-    const target = matches[0];
-    await request(api + "/envs/" + encodeURIComponent(target.id), {
-      method: "PUT", headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify({ value: cookie, remarks: username, enabled: true })
-    });
-    return "呆呆面板：已更新 " + username + "（ID " + target.id + "）";
+
+function extractUsername(value) {
+  const fields = {};
+  for (const part of String(value || "").split(";")) {
+    const index = part.indexOf("=");
+    if (index < 0) continue;
+    const key = part.slice(0, index).trim().toLowerCase();
+    if (key === "pin" || key === "pt_pin") fields[key] = part.slice(index + 1).trim();
   }
-  await request(api + "/envs", {
-    method: "POST", headers: { ...headers, "Content-Type": "application/json" },
-    body: JSON.stringify({ name: ENV_NAME, value: cookie, remarks: username, enabled: true })
-  });
-  return "呆呆面板：已新增 " + username;
-}
-async function syncQinglong(cookie, username, config) {
-  const panel = root(config.qinglongUrl, "青龙面板");
-  const q = new URLSearchParams({
-    client_id: required(config.qinglongId, "青龙 Client ID"),
-    client_secret: required(config.qinglongSecret, "青龙 Client Secret")
-  });
-  const tokenResult = await request(panel + "/open/auth/token?" + q);
-  const token = tokenResult?.data?.token;
-  if (!token) throw new Error("青龙获取 Token 失败");
-  const headers = { Accept: "application/json", Authorization: "Bearer " + token };
-  const list = await request(panel + "/open/envs?" + new URLSearchParams({ searchValue: ENV_NAME }), { headers });
-  const records = Array.isArray(list.data) ? list.data.filter(x => x?.name === ENV_NAME) : [];
-  const matches = records.filter(x =>
-    normalizeUsername(x.remarks) === username ||
-    normalizeUsername(extractUsername(x.value)) === username
-  ).sort((a, b) => Number(a.id) - Number(b.id));
-  if (matches.length) {
-    const target = matches[0];
-    await request(panel + "/open/envs", {
-      method: "PUT", headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify({ id: Number(target.id), name: ENV_NAME, value: cookie, remarks: username })
-    });
-    await request(panel + "/open/envs/enable", {
-      method: "PUT", headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify([Number(target.id)])
-    });
-    return "青龙面板：已更新并启用 " + username + "（ID " + target.id + "）";
-  }
-  await request(panel + "/open/envs", {
-    method: "POST", headers: { ...headers, "Content-Type": "application/json" },
-    body: JSON.stringify([{ name: ENV_NAME, value: cookie, remarks: username }])
-  });
-  return "青龙面板：已新增 " + username;
-}
-async function syncPending() {
-  const data = await chrome.storage.local.get([STORAGE.config, STORAGE.pending]);
-  const config = data[STORAGE.config] || {};
-  const pending = data[STORAGE.pending] || {};
-  const cookie = pending.cookie;
-  if (!cookie) return;
-  const username = getUsername(cookie);
-  if (!username) {
-    await logStatus("读取失败", "捕获到的请求 Cookie 中没有 pin / pt_pin，未执行同步。");
-    return;
-  }
-  const source = pending.url ? new URL(pending.url).hostname + new URL(pending.url).pathname : "未知请求";
-  await logStatus("同步中", "来源：" + source + "\nCookie 条目：" + cookie.split(";").filter(Boolean).length + "\n账号：" + username);
-  const results = await Promise.allSettled([
-    syncDaidai(cookie, username, config),
-    syncQinglong(cookie, username, config)
-  ]);
-  const labels = ["呆呆面板", "青龙面板"];
-  const lines = results.map((r, i) => r.status === "fulfilled" ? "✓ " + r.value :
-    "✗ " + labels[i] + "：" + (r.reason?.message || String(r.reason)));
-  const success = results.every(r => r.status === "fulfilled");
-  const detail = "来源：" + source + "\n京东账号：" + username + "\n" + lines.join("\n");
-  await logStatus(success ? "同步完成" : "同步未完全成功", detail);
-  await notify(success ? "京东 Cookie 同步完成" : "京东 Cookie 同步未完全成功",
-    "账号：" + username + "\n" + lines.join("\n"));
+  return decodePin(fields.pin || fields.pt_pin || "");
 }
 
-async function readJDCookieAndSync() {
-  const sourceUrl = "https://im-x.jd.com/dsp/np?";
+function required(value, label) {
+  const text = String(value || "").trim();
+  if (!text || text.startsWith("请填写")) throw new Error("请先配置 " + label);
+  return text;
+}
+
+function panelApiRoot(config) {
+  const raw = String(config.daidaiUrl || "").trim().replace(/\/+$/, "");
+  if (!raw) throw new Error("请先配置呆呆面板地址");
+  if (!/^https?:\/\//i.test(raw)) throw new Error("呆呆面板网址必须以 http:// 或 https:// 开头");
+  return raw.replace(/\/api(?:\/v1)?$/i, "") + "/api/v1";
+}
+
+async function panelRequest(method, url, data, token) {
+  const headers = { Accept: "application/json" };
+  if (data !== undefined) headers["Content-Type"] = "application/json";
+  if (token) headers.Authorization = "Bearer " + token;
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
+  let response;
+  let text;
   try {
-    const cookies = await chrome.cookies.getAll({ url: sourceUrl });
-    const items = (cookies || []).filter(item => item && item.name && item.value !== undefined);
-    if (!items.length) {
-      await logStatus("读取失败", "没有读取到适用于 im-x.jd.com/dsp/np 的 Cookie。请确认已登录京东，并在 www.jd.com 页面打开后重试。");
-      await notify("京东 Cookie 读取失败", "没有读取到目标接口适用的 Cookie，请确认京东登录状态。");
-      return;
-    }
-    const pinItem = items.find(item => item.name === "pin") || items.find(item => item.name === "pt_pin");
-    const username = pinItem ? decodePin(pinItem.value) : "";
-    if (!username) {
-      await logStatus("读取失败", "读取到 " + items.length + " 项目标 Cookie，但没有 pin / pt_pin，无法识别账号。");
-      await notify("京东 Cookie 读取失败", "已读取 Cookie，但未找到 pin / pt_pin。");
-      return;
-    }
-    const cookie = items.map(item => item.name + "=" + item.value).join("; ") + ";";
-    const detail = "来源：GM_cookie.list 等效读取（" + new URL(sourceUrl).hostname + new URL(sourceUrl).pathname + "）" +
-      "\\nCookie 条目：" + items.length + "\\n账号：" + username;
-    await logStatus("已读取京东 Cookie", detail);
-    await notify("已读取京东 Cookie", "账号：" + username + "\\nCookie 条目：" + items.length + "，开始同步。");
-    await chrome.storage.local.set({
-      [STORAGE.pending]: { cookie, capturedAt: Date.now(), url: sourceUrl }
+    response = await fetch(url, {
+      method,
+      headers,
+      body: data === undefined ? undefined : JSON.stringify(data),
+      signal: controller.signal,
+      credentials: "omit",
+      cache: "no-store"
     });
-    await syncPending();
+    text = await response.text();
+  } catch (error) {
+    if (error?.name === "AbortError") throw new Error("请求呆呆面板超时（15 秒）");
+    throw new Error("无法连接呆呆面板：" + (error?.message || String(error)));
+  } finally {
+    clearTimeout(timeoutId);
+  }
+
+  let body = {};
+  try { body = text ? JSON.parse(text) : {}; }
+  catch {
+    if (!response.ok) throw new Error("呆呆面板返回非 JSON 响应（HTTP " + response.status + "）：" + text.slice(0, 180));
+    throw new Error("呆呆面板返回了无法解析的 JSON 响应");
+  }
+  if (!response.ok) {
+    const detail = body.error || body.message || body.msg || ("HTTP " + response.status);
+    throw new Error(String(detail) + "（HTTP " + response.status + "）");
+  }
+  return body;
+}
+
+async function readCurrentJDCookie() {
+  let cookies;
+  try {
+    cookies = await chrome.cookies.getAll({ url: COOKIE_SOURCE_URL });
+  } catch (error) {
+    throw new Error("读取 im-x.jd.com 请求 Cookie 失败：" + (error?.message || String(error)) +
+      "。请确认扩展已启用 cookies 权限及 im-x.jd.com 主机权限。");
+  }
+
+  // 与油猴 GM_cookie.list({url}) 一样，按目标请求 URL 过滤；保留所有匹配项，不按名称去重。
+  const items = (cookies || []).filter(item =>
+    item && item.name && item.value !== undefined
+  );
+  if (!items.length) {
+    throw new Error("没有读取到适用于 " + COOKIE_SOURCE_URL +
+      " 的 Cookie。请先登录京东，再打开 www.jd.com 页面重试。");
+  }
+
+  const pinItem = items.find(item => item.name === "pin") ||
+    items.find(item => item.name === "pt_pin");
+  const username = pinItem ? decodePin(pinItem.value) : "";
+  if (!username) {
+    throw new Error("已读取目标请求的 " + items.length +
+      " 项 Cookie，但没有找到 pin 或 pt_pin，无法识别京东用户名。");
+  }
+
+  const value = items.map(item => String(item.name) + "=" + String(item.value)).join("; ") + ";";
+  return { username, value, count: items.length };
+}
+
+async function getAccessToken(apiRoot, config) {
+  const result = await panelRequest("POST", apiRoot + "/open-api/token", {
+    app_key: required(config.daidaiKey, "呆呆面板 App Key").trim(),
+    app_secret: required(config.daidaiSecret, "呆呆面板 App Secret").trim()
+  });
+  const token = result && result.data && result.data.access_token;
+  if (!token) throw new Error("获取呆呆面板 Access Token 失败，请检查 App Key / App Secret");
+  return token;
+}
+
+async function syncToDaidai(current, config) {
+  const apiRoot = panelApiRoot(config);
+  const token = await getAccessToken(apiRoot, config);
+  const query = new URLSearchParams({ keyword: ENV_NAME, all: "1" });
+  const listResult = await panelRequest(
+    "GET", apiRoot + "/envs?" + query.toString(), undefined, token
+  );
+  const records = (Array.isArray(listResult.data) ? listResult.data : [])
+    .filter(item => item && item.name === ENV_NAME);
+  const username = normalizeUsername(current.username);
+  const matches = records
+    .filter(item => normalizeUsername(item.remarks) === username ||
+      normalizeUsername(extractUsername(item.value)) === username)
+    .sort((a, b) => Number(a.id) - Number(b.id));
+
+  if (matches.length > 0) {
+    const target = matches[0];
+    await panelRequest("PUT", apiRoot + "/envs/" + encodeURIComponent(target.id), {
+      value: current.value,
+      remarks: current.username,
+      enabled: true
+    }, token);
+    return "呆呆面板：已覆盖 " + current.username + "（ID " + target.id + "）";
+  }
+
+  await panelRequest("POST", apiRoot + "/envs", {
+    name: ENV_NAME,
+    value: current.value,
+    remarks: current.username,
+    enabled: true
+  }, token);
+  return "呆呆面板：已新增 " + current.username;
+}
+
+async function syncCookie(manual = false) {
+  if (syncInProgress) {
+    await setStatus("同步进行中", "当前同步尚未完成，请稍后再试。");
+    return;
+  }
+  syncInProgress = true;
+  let current;
+  try {
+    await setStatus("正在读取京东 Cookie", "读取 " + COOKIE_SOURCE_URL + " 适用的 Cookie（包含 HttpOnly）…");
+    current = await readCurrentJDCookie();
+    const data = await chrome.storage.local.get(STORAGE.config);
+    const config = data[STORAGE.config] || {};
+    await setStatus("正在同步", "京东账号：" + current.username + "\nCookie 条目：" + current.count + "\n目标：呆呆面板");
+    const result = await syncToDaidai(current, config);
+    await setStatus("同步完成", "京东账号：" + current.username + "\n" + result);
+    await notify("京东 Cookie 同步完成", "账号：" + current.username + "\n" + result);
   } catch (error) {
     const message = error?.message || String(error);
-    await logStatus("读取或同步失败", message);
-    await notify("京东 Cookie 读取失败", message);
+    await setStatus("同步失败", message);
+    await notify("京东 Cookie 同步失败", message);
+  } finally {
+    // Cookie 只在后台内存中用于本次请求，不写入 chrome.storage。
+    if (current) current.value = "";
+    syncInProgress = false;
   }
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message?.type === "JD_COOKIE_CAPTURE_PAGE_READY") {
-    void readJDCookieAndSync();
+  if (message?.type === "JD_COOKIE_CAPTURE_PAGE_READY" || message?.type === "JD_COOKIE_SYNC_NOW") {
+    void syncCookie(message.type === "JD_COOKIE_SYNC_NOW");
     sendResponse?.({ ok: true });
   }
 });
 
 chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
 chrome.runtime.onInstalled.addListener(() => {
-  void logStatus("等待京东页面", "打开设置页并点击「打开京东并检测 Cookie」，扩展将按 im-x.jd.com/dsp/np 的 URL 读取 Cookie。");
+  void setStatus("等待京东页面", "保存呆呆面板配置后，打开京东页面；也可以在本设置页点击「立即同步」。");
 });
