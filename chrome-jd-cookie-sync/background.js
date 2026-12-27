@@ -113,9 +113,7 @@ async function getCookieStoreForTab(tab) {
     throw new Error("找不到当前京东标签页对应的 Cookie Store（" +
       (tab.incognito ? "无痕" : "普通") + "窗口）。请检查扩展的无痕模式权限后重试。");
   }
-  if (Boolean(store.incognito) !== Boolean(tab.incognito)) {
-    throw new Error("Cookie Store 类型与当前标签页不一致，已停止读取，避免误用普通窗口 Cookie。");
-  }
+  // Chrome CookieStore 对象通过 tabIds 关联标签页；无痕属性以触发标签页的 tab.incognito 为准。
   return store;
 }
 
@@ -148,7 +146,7 @@ async function readCurrentJDCookie(tab) {
   }
 
   const value = items.map(item => String(item.name) + "=" + String(item.value)).join("; ") + ";";
-  return { username, value, count: items.length, incognito: Boolean(store.incognito), storeId: store.id };
+  return { username, value, count: items.length, incognito: Boolean(tab.incognito), storeId: store.id };
 }
 
 async function getAccessToken(apiRoot, config) {
@@ -224,7 +222,17 @@ async function syncCookie(manual = false, sourceTab = null) {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "JD_COOKIE_CAPTURE_PAGE_READY" || message?.type === "JD_COOKIE_SYNC_NOW") {
-    void syncCookie(message.type === "JD_COOKIE_SYNC_NOW", sender && sender.tab);
+        if (message.type === "JD_COOKIE_SYNC_NOW" && Number.isInteger(message.tabId)) {
+      chrome.tabs.get(message.tabId, tab => {
+        if (chrome.runtime.lastError) {
+          void setStatus("读取失败", "无法取得指定京东标签页：" + chrome.runtime.lastError.message);
+          return;
+        }
+        void syncCookie(true, tab);
+      });
+    } else {
+      void syncCookie(false, sender && sender.tab);
+    }
     sendResponse?.({ ok: true });
   }
 });
