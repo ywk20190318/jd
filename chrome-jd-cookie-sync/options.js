@@ -6,7 +6,7 @@ async function refresh() {
   for (const id of fields) document.getElementById(id).value = c[id] || "";
   const s = data.status;
   status.textContent = s ? s.status + "\n" + s.detail + "\n更新时间：" + new Date(s.time).toLocaleString() :
-    "等待捕获 www.jd.com 或 im-x.jd.com 请求。";
+    "等待打开京东页面并读取 im-x.jd.com 接口适用的 Cookie。";
 }
 document.getElementById("save").addEventListener("click", async () => {
   const config = Object.fromEntries(fields.map(id => [id, document.getElementById(id).value.trim()]));
@@ -21,6 +21,10 @@ document.getElementById("save").addEventListener("click", async () => {
   }
   await chrome.storage.local.set({ config });
   status.textContent = "配置已保存。无需额外站点授权，打开京东页面即可自动捕获并同步。";
+});
+document.getElementById("openJd").addEventListener("click", async () => {
+  await chrome.tabs.create({ url: "https://www.jd.com/" });
+  status.textContent = "已打开京东页面，等待 5 秒读取适用于 im-x.jd.com/dsp/np 的 Cookie。";
 });
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.status) void refresh();
