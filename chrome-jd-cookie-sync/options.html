@@ -15,7 +15,7 @@ small{color:#666}
 </head>
 <body>
 <h1>京东实际请求 Cookie 双面板同步</h1>
-<p>扩展只监听 <code>https://im-x.jd.com/dsp/np</code> 请求，并读取该请求真正发送的 Cookie 请求头。Cookie 不会输出到控制台。</p>
+<p>扩展同时监听 <code>https://www.jd.com/*</code> 和 <code>https://im-x.jd.com/*</code>，读取浏览器实际发送的 Cookie 请求头。仅处理包含 <code>pin</code> 或 <code>pt_pin</code> 的请求；Cookie 明文不会显示在状态栏或控制台。</p>
 <fieldset><legend>呆呆面板</legend>
 <label>面板根地址</label><input id="daidaiUrl" placeholder="http://192.168.1.10:5700">
 <label>App Key</label><input id="daidaiKey" autocomplete="off">
