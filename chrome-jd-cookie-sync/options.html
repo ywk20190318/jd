@@ -3,32 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>京东 Cookie 同步设置</title>
+<title>京东 Cookie 双面板同步设置</title>
 <style>
-:root{color-scheme:light}*{box-sizing:border-box}
-body{font:14px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif;max-width:720px;margin:32px auto;padding:0 18px;color:#202124}
-h1{font-size:22px;margin-bottom:8px}p{color:#555}
-fieldset{border:1px solid #ddd;border-radius:10px;margin:18px 0;padding:16px}
-legend{font-weight:650;padding:0 6px}
-label{display:block;margin:12px 0 5px;font-weight:550}
-input{width:100%;padding:10px;border:1px solid #bbb;border-radius:7px;font:inherit}
-.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
-button{padding:10px 16px;border:0;border-radius:7px;background:#1677d2;color:white;cursor:pointer;font:inherit}
-button.secondary{background:#505a66}
-#status{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f6f7;border-radius:8px;padding:13px;margin-top:18px;min-height:72px}
-small{color:#666}
+:root{color-scheme:light}*{box-sizing:border-box}body{font:14px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif;max-width:760px;margin:28px auto;padding:0 18px;color:#202124}
+h1{font-size:22px;margin-bottom:8px}p{color:#555}fieldset{border:1px solid #ddd;border-radius:10px;margin:16px 0;padding:16px}legend{font-weight:650;padding:0 6px}
+label.field{display:block;margin:11px 0 5px;font-weight:550}input[type=text],input[type=password],input[type=url]{width:100%;padding:10px;border:1px solid #bbb;border-radius:7px;font:inherit}
+.targets{display:flex;gap:22px;flex-wrap:wrap}.targets label{display:flex;gap:8px;align-items:center;font-weight:600}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}button{padding:10px 16px;border:0;border-radius:7px;background:#1677d2;color:white;cursor:pointer;font:inherit}button.secondary{background:#505a66}
+#status{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f6f7;border-radius:8px;padding:13px;margin-top:18px;min-height:82px}small{color:#666}
 </style>
 </head>
 <body>
-<h1>京东 Cookie → 呆呆面板</h1>
-<p>扩展按油猴脚本原有逻辑调用呆呆面板 Open API：获取 Access Token、查询 WEBJD_COOKIE、按 pin/pt_pin 匹配账号，存在则覆盖并启用，不存在则新增。</p>
+<h1>京东 Cookie → 呆呆面板 / 青龙面板</h1>
+<p>扩展只读取一次当前京东标签页所属 Cookie Store（包含 HttpOnly），然后按所选目标分别执行原脚本对应的面板 API。两个面板可单独使用，也可同时同步。</p>
+<fieldset><legend>同步目标</legend>
+<div class="targets">
+<label><input id="targetDaidai" type="checkbox" checked> 呆呆面板</label>
+<label><input id="targetQinglong" type="checkbox" checked> 青龙面板</label>
+</div>
+</fieldset>
 <fieldset><legend>呆呆面板 Open API</legend>
-<label for="daidaiUrl">面板根地址</label>
-<input id="daidaiUrl" placeholder="http://192.168.1.10:5700" autocomplete="url">
-<label for="daidaiKey">App Key</label>
-<input id="daidaiKey" autocomplete="off">
-<label for="daidaiSecret">App Secret</label>
-<input id="daidaiSecret" type="password" autocomplete="new-password">
+<label class="field" for="daidaiUrl">面板根地址</label><input id="daidaiUrl" type="url" placeholder="http://192.168.1.10:5700">
+<label class="field" for="daidaiKey">App Key</label><input id="daidaiKey" type="text" autocomplete="off">
+<label class="field" for="daidaiSecret">App Secret</label><input id="daidaiSecret" type="password" autocomplete="new-password">
+</fieldset>
+<fieldset><legend>青龙面板 Open API</legend>
+<label class="field" for="qinglongUrl">面板根地址</label><input id="qinglongUrl" type="url" placeholder="http://192.168.1.20:5700">
+<label class="field" for="qinglongClientId">Client ID</label><input id="qinglongClientId" type="text" autocomplete="off">
+<label class="field" for="qinglongClientSecret">Client Secret</label><input id="qinglongClientSecret" type="password" autocomplete="new-password">
 </fieldset>
 <div class="actions">
 <button id="save" type="button">保存配置</button>
@@ -36,7 +38,6 @@ small{color:#666}
 <button id="syncNow" type="button" class="secondary">立即同步当前 Cookie</button>
 </div>
 <div id="status">读取状态中…</div>
-<p><small>Cookie 与 App 密钥保存在本机 Chrome 扩展存储中。Cookie 明文不会写入扩展存储、状态栏或通知；请勿分享 App Secret。</small></p>
+<p><small>面板地址和密钥保存在本机 Chrome 扩展存储中。Cookie 明文不会写入扩展存储、状态栏或通知；请勿分享 API 密钥。无痕窗口需在 chrome://extensions 中允许此扩展访问无痕模式。</small></p>
 <script src="options.js"></script>
-</body>
-</html>
+</body></html>
