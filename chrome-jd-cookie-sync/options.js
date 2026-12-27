@@ -8,7 +8,7 @@ async function refresh() {
   for (const [id,key] of Object.entries(map)) document.getElementById(id).value = c[key] || "";
   const s = data.status;
   status.textContent = s ? s.status + "\n" + s.detail + "\n更新时间：" + new Date(s.time).toLocaleString() :
-    "等待捕获 im-x.jd.com/dsp/np 请求。";
+    "等待捕获 www.jd.com 或 im-x.jd.com 请求。";
 }
 document.getElementById("save").addEventListener("click", async () => {
   const config = Object.fromEntries(fields.map(id => [id, document.getElementById(id).value.trim()]));
@@ -24,7 +24,7 @@ document.getElementById("save").addEventListener("click", async () => {
   const granted = origins.length ? await chrome.permissions.request({ origins }) : true;
   if (!granted) { status.textContent = "未获得面板站点访问权限，配置未保存。"; return; }
   await chrome.storage.local.set({ config });
-  status.textContent = "配置已保存。打开京东页面，等待目标请求后自动同步。";
+  status.textContent = "配置已保存。打开京东页面，等待 www.jd.com 或 im-x.jd.com 请求后自动同步。";
 });
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.status) void refresh();
