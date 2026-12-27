@@ -46,10 +46,12 @@ jobs:
           test -s chrome-jd-cookie-sync/background.js
           test -s chrome-jd-cookie-sync/options.html
           test -s chrome-jd-cookie-sync/options.js
+          test -s chrome-jd-cookie-sync/capture.js
           test -s chrome-jd-cookie-sync/README.md
           node --check chrome-jd-cookie-sync/background.js
           node --check chrome-jd-cookie-sync/options.js
-          node -e "const m=require('./chrome-jd-cookie-sync/manifest.json'); if(m.manifest_version!==3 || !m.host_permissions.includes('https://www.jd.com/*') || !m.host_permissions.includes('https://im-x.jd.com/*')) process.exit(1)"
+          node --check chrome-jd-cookie-sync/capture.js
+          node -e "const m=require('./chrome-jd-cookie-sync/manifest.json'); if(m.manifest_version!==3 || !m.permissions.includes('cookies') || !m.host_permissions.includes('https://www.jd.com/*') || !m.host_permissions.includes('https://im-x.jd.com/*') || !m.content_scripts?.some(x=>x.js.includes('capture.js'))) process.exit(1)"
 
       - name: Create ZIP
         shell: bash
