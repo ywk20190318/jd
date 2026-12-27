@@ -1,32 +1,27 @@
-# Chrome 扩展：京东 Cookie 双面板同步
+# 京东 Cookie 双面板同步扩展
 
-## 工作方式
-- 点击设置页「打开京东并检测 Cookie」，扩展打开 `https://www.jd.com/`。
-- 京东页面加载后等待 5 秒，内容脚本通知扩展后台开始读取。
-- 后台调用 `chrome.cookies.getAll({url: "https://im-x.jd.com/dsp/np?"})`，按目标请求 URL 的 Cookie 作用域筛选，可读取 HttpOnly Cookie。
-- 这与仓库油猴脚本的 `GM_cookie.list({ url: COOKIE_SOURCE_URL })` 读取方式一致；不再依赖 `webRequest` 捕获某个实际请求头。
-- 使用 `pin` / `pt_pin` 识别账号，然后并行同步呆呆面板和青龙。
-- 捕获和同步结果通过 Chrome 通知显示；Cookie 明文不显示在通知或状态页。
+一个扩展完成京东 Cookie 到呆呆面板、青龙面板的同步。可选择只同步一个面板，或两个面板同时同步。
 
-## 安装
-1. 下载 Release ZIP 并解压。
-2. Chrome 打开 `chrome://extensions/`，开启开发者模式，加载解压目录。
-3. 在扩展设置中填写呆呆面板和青龙 API 配置并保存。
-4. 点击「打开京东并检测 Cookie」，确认京东已登录。扩展等待 5 秒后读取并同步。
+## 功能
+- 使用 Chrome Cookies API 读取 `https://im-x.jd.com/dsp/np?` 实际请求适用的 Cookie，包含 HttpOnly。
+- 根据触发京东标签页定位 Cookie Store，支持普通窗口和无痕窗口（需在扩展管理页允许无痕模式）。
+- 以 `pin` / `pt_pin` 识别账号，Cookie 只读取一次。
+- 分别保留原油猴脚本中的呆呆面板与青龙面板 API、认证、账号匹配和新增/更新逻辑。
+- 进度弹窗和设置页实时显示 Cookie 读取、面板令牌、查询、匹配、更新/新增及各面板结果。
+- Cookie 明文不会写入扩展存储、状态栏或通知。
 
-## 权限
-- `cookies`：读取适用于京东目标接口 URL 的 Cookie，包括 HttpOnly Cookie。
-- `https://im-x.jd.com/*`：允许查询该目标域名的 Cookie。
-- `https://www.jd.com/*`：在京东页面加载后触发读取流程。
-- `http://*/*`、`https://*/*`：允许访问用户配置的呆呆面板和青龙面板地址。
-- `storage`、`notifications)：保存配置/状态并显示通知。
+## 配置
+打开扩展设置，勾选目标面板并填写相应参数：
+- 呆呆面板：根地址、Open API App Key、App Secret。
+- 青龙面板：根地址、应用 Client ID、Client Secret。
 
-Chrome 可能在安装或更新扩展时提示权限确认；保存配置时不会再单独申请站点权限。
+只选中的面板会执行；同时选择两个时按顺序分别同步。一个面板失败不会阻止另一个面板继续执行。
+
+## 使用
+1. 在 Chrome 打开 `chrome://extensions`，启用开发者模式并加载本目录。
+2. 如需无痕使用，在扩展详情中打开“允许在无痕模式下运行”。
+3. 打开设置填写面板参数并保存。
+4. 在已登录京东的页面等待约 5 秒自动同步，或点击扩展图标查看进度并手动同步。
 
 ## 安全
-完整 Cookie 是登录凭据。扩展只向用户配置的呆呆面板和青龙地址发送 Cookie，不在界面或通知中显示 Cookie 明文。请勿分享扩展存储或调试数据。
-
-## Release
-- 版本：`1.0.3`
-- 文件名：`chrome-jd-cookie-sync-v1.0.3.zip`
-- Release：https://github.com/ywk20190318/jd/releases
+面板 API 密钥仅保存在本机 Chrome 扩展存储中。请使用权限最小化的面板 API 应用，不要分享密钥。
