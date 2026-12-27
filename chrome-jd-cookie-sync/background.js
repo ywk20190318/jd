@@ -3,6 +3,20 @@
  */
 const ENV_NAME = "WEBJD_COOKIE";
 const STORAGE = { config: "config", status: "status", pending: "pendingCookie" };
+
+async function notify(title, message, id = "jd-cookie-sync") {
+  try {
+    await chrome.notifications.create(id, {
+      type: "basic",
+      iconUrl: chrome.runtime.getURL("notification.svg"),
+      title,
+      message: String(message || "").slice(0, 240),
+      priority: 1
+    });
+  } catch (error) {
+    console.warn("通知显示失败：", error?.message || String(error));
+  }
+}
 const TARGET_URLS = ["https://www.jd.com/*", "https://im-x.jd.com/*"];
 let syncTimer = null;
 
@@ -132,8 +146,11 @@ async function syncPending() {
   const labels = ["呆呆面板", "青龙面板"];
   const lines = results.map((r, i) => r.status === "fulfilled" ? "✓ " + r.value :
     "✗ " + labels[i] + "：" + (r.reason?.message || String(r.reason)));
-  await logStatus(results.every(r => r.status === "fulfilled") ? "同步完成" : "同步未完全成功",
-    "来源：" + source + "\n京东账号：" + username + "\n" + lines.join("\n"));
+  const success = results.every(r => r.status === "fulfilled");
+  const detail = "来源：" + source + "\n京东账号：" + username + "\n" + lines.join("\n");
+  await logStatus(success ? "同步完成" : "同步未完全成功", detail);
+  await notify(success ? "京东 Cookie 同步完成" : "京东 Cookie 同步未完全成功",
+    "账号：" + username + "\n" + lines.join("\n"));
 }
 
 chrome.webRequest.onBeforeSendHeaders.addListener(
@@ -153,9 +170,10 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
         url: details.url
       }
     }).then(() => {
-      void logStatus("已捕获请求 Cookie",
-        "来源：" + source + "\nCookie 条目：" + header.value.split(";").filter(Boolean).length +
-        "\n账号：" + username + "\n最近一次捕获后 5 秒开始同步。");
+      const detail = "来源：" + source + "\nCookie 条目：" + header.value.split(";").filter(Boolean).length +
+        "\n账号：" + username + "\n最近一次捕获后 5 秒开始同步。";
+      void logStatus("已捕获请求 Cookie", detail);
+      void notify("已捕获京东请求 Cookie", "来源：" + source + "\n账号：" + username + "\n5 秒后开始同步。");
       if (syncTimer) clearTimeout(syncTimer);
       syncTimer = setTimeout(() => {
         syncTimer = null;
