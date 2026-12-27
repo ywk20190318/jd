@@ -1,9 +1,10 @@
 /* 京东实际请求 Cookie 捕获与双面板同步
- * 只监听指定请求；不记录 Cookie 明文到控制台。
+ * 同时监听 www.jd.com 与 im-x.jd.com；不记录 Cookie 明文到控制台。
  */
-const TARGET = "https://im-x.jd.com/dsp/np";
 const ENV_NAME = "WEBJD_COOKIE";
 const STORAGE = { config: "config", status: "status", pending: "pendingCookie" };
+const TARGET_URLS = ["https://www.jd.com/*", "https://im-x.jd.com/*"];
+let syncTimer = null;
 
 const logStatus = async (status, detail) => {
   await chrome.storage.local.set({ [STORAGE.status]: { status, detail, time: Date.now() } });
@@ -45,7 +46,7 @@ async function request(url, options = {}) {
   return body;
 }
 async function syncDaidai(cookie, username, config) {
-  const api = root(config.daidaiUrl, "呆呆面板") .replace(/\/api(?:\/v1)?$/i, "") + "/api/v1";
+  const api = root(config.daidaiUrl, "呆呆面板").replace(/\/api(?:\/v1)?$/i, "") + "/api/v1";
   const tokenResult = await request(api + "/open-api/token", {
     method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({
@@ -114,14 +115,16 @@ async function syncQinglong(cookie, username, config) {
 async function syncPending() {
   const data = await chrome.storage.local.get([STORAGE.config, STORAGE.pending]);
   const config = data[STORAGE.config] || {};
-  const cookie = data[STORAGE.pending]?.cookie;
+  const pending = data[STORAGE.pending] || {};
+  const cookie = pending.cookie;
   if (!cookie) return;
   const username = getUsername(cookie);
   if (!username) {
-    await logStatus("读取失败", "目标请求 Cookie 中没有 pin / pt_pin，未执行同步。");
+    await logStatus("读取失败", "捕获到的请求 Cookie 中没有 pin / pt_pin，未执行同步。");
     return;
   }
-  await logStatus("同步中", "已捕获目标请求 Cookie（" + cookie.split(";").filter(Boolean).length + " 项），账号：" + username);
+  const source = pending.url ? new URL(pending.url).hostname + new URL(pending.url).pathname : "未知请求";
+  await logStatus("同步中", "来源：" + source + "\nCookie 条目：" + cookie.split(";").filter(Boolean).length + "\n账号：" + username);
   const results = await Promise.allSettled([
     syncDaidai(cookie, username, config),
     syncQinglong(cookie, username, config)
@@ -130,28 +133,43 @@ async function syncPending() {
   const lines = results.map((r, i) => r.status === "fulfilled" ? "✓ " + r.value :
     "✗ " + labels[i] + "：" + (r.reason?.message || String(r.reason)));
   await logStatus(results.every(r => r.status === "fulfilled") ? "同步完成" : "同步未完全成功",
-    "京东账号：" + username + "\n" + lines.join("\n"));
+    "来源：" + source + "\n京东账号：" + username + "\n" + lines.join("\n"));
 }
 
 chrome.webRequest.onBeforeSendHeaders.addListener(
   (details) => {
     const header = (details.requestHeaders || []).find(h => h.name.toLowerCase() === "cookie");
     if (!header?.value) return;
-    // 仅保存内存/本地扩展存储供同步使用，不输出 Cookie 明文。
+    const username = getUsername(header.value);
+    if (!username) return;
+    const url = new URL(details.url);
+    const source = url.hostname + url.pathname;
+    // 只保留最近一次包含 pin/pt_pin 的真实请求 Cookie；连续请求合并为一次同步。
     chrome.storage.local.set({
-      [STORAGE.pending]: { cookie: header.value, capturedAt: Date.now(), requestId: details.requestId }
+      [STORAGE.pending]: {
+        cookie: header.value,
+        capturedAt: Date.now(),
+        requestId: details.requestId,
+        url: details.url
+      }
     }).then(() => {
-      void logStatus("已捕获请求 Cookie", "已取得 im-x.jd.com/dsp/np 实际请求头，5 秒后开始同步。");
-      setTimeout(() => { void syncPending().catch(async e => {
-        await logStatus("同步失败", e?.message || String(e));
-      }); }, 5000);
+      void logStatus("已捕获请求 Cookie",
+        "来源：" + source + "\nCookie 条目：" + header.value.split(";").filter(Boolean).length +
+        "\n账号：" + username + "\n最近一次捕获后 5 秒开始同步。");
+      if (syncTimer) clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => {
+        syncTimer = null;
+        void syncPending().catch(async e => {
+          await logStatus("同步失败", e?.message || String(e));
+        });
+      }, 5000);
     });
   },
-  { urls: [TARGET + "*"] },
+  { urls: TARGET_URLS },
   ["requestHeaders", "extraHeaders"]
 );
 
 chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
 chrome.runtime.onInstalled.addListener(() => {
-  void logStatus("等待请求", "打开京东页面，等待 im-x.jd.com/dsp/np 请求。");
+  void logStatus("等待请求", "打开京东页面，等待 www.jd.com 或 im-x.jd.com 的请求。");
 });
