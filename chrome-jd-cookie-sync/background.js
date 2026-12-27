@@ -153,39 +153,45 @@ async function syncPending() {
     "账号：" + username + "\n" + lines.join("\n"));
 }
 
-chrome.webRequest.onBeforeSendHeaders.addListener(
-  (details) => {
-    const header = (details.requestHeaders || []).find(h => h.name.toLowerCase() === "cookie");
-    if (!header?.value) return;
-    const username = getUsername(header.value);
-    if (!username) return;
-    const url = new URL(details.url);
-    const source = url.hostname + url.pathname;
-    // 只保留最近一次包含 pin/pt_pin 的真实请求 Cookie；连续请求合并为一次同步。
-    chrome.storage.local.set({
-      [STORAGE.pending]: {
-        cookie: header.value,
-        capturedAt: Date.now(),
-        requestId: details.requestId,
-        url: details.url
-      }
-    }).then(() => {
-      const detail = "来源：" + source + "\nCookie 条目：" + header.value.split(";").filter(Boolean).length +
-        "\n账号：" + username + "\n最近一次捕获后 5 秒开始同步。";
-      void logStatus("已捕获请求 Cookie", detail);
-      void notify("已捕获京东请求 Cookie", "来源：" + source + "\n账号：" + username + "\n5 秒后开始同步。");
-      if (syncTimer) clearTimeout(syncTimer);
-      syncTimer = setTimeout(() => {
-        syncTimer = null;
-        void syncPending().catch(async e => {
-          await logStatus("同步失败", e?.message || String(e));
-        });
-      }, 5000);
+async function readJDCookieAndSync() {
+  const sourceUrl = "https://im-x.jd.com/dsp/np?";
+  try {
+    const cookies = await chrome.cookies.getAll({ url: sourceUrl });
+    const items = (cookies || []).filter(item => item && item.name && item.value !== undefined);
+    if (!items.length) {
+      await logStatus("读取失败", "没有读取到适用于 im-x.jd.com/dsp/np 的 Cookie。请确认已登录京东，并在 www.jd.com 页面打开后重试。");
+      await notify("京东 Cookie 读取失败", "没有读取到目标接口适用的 Cookie，请确认京东登录状态。");
+      return;
+    }
+    const pinItem = items.find(item => item.name === "pin") || items.find(item => item.name === "pt_pin");
+    const username = pinItem ? decodePin(pinItem.value) : "";
+    if (!username) {
+      await logStatus("读取失败", "读取到 " + items.length + " 项目标 Cookie，但没有 pin / pt_pin，无法识别账号。");
+      await notify("京东 Cookie 读取失败", "已读取 Cookie，但未找到 pin / pt_pin。");
+      return;
+    }
+    const cookie = items.map(item => item.name + "=" + item.value).join("; ") + ";";
+    const detail = "来源：GM_cookie.list 等效读取（" + new URL(sourceUrl).hostname + new URL(sourceUrl).pathname + "）" +
+      "\\nCookie 条目：" + items.length + "\\n账号：" + username;
+    await logStatus("已读取京东 Cookie", detail);
+    await notify("已读取京东 Cookie", "账号：" + username + "\\nCookie 条目：" + items.length + "，开始同步。");
+    await chrome.storage.local.set({
+      [STORAGE.pending]: { cookie, capturedAt: Date.now(), url: sourceUrl }
     });
-  },
-  { urls: TARGET_URLS },
-  ["requestHeaders", "extraHeaders"]
-);
+    await syncPending();
+  } catch (error) {
+    const message = error?.message || String(error);
+    await logStatus("读取或同步失败", message);
+    await notify("京东 Cookie 读取失败", message);
+  }
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "JD_COOKIE_CAPTURE_PAGE_READY") {
+    void readJDCookieAndSync();
+    sendResponse?.({ ok: true });
+  }
+});
 
 chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
 chrome.runtime.onInstalled.addListener(() => {
