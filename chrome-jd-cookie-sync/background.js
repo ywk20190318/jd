@@ -67,15 +67,20 @@ async function request(method, url, data, token, label) {
     if (error?.name === "AbortError") throw new Error(label + "请求超时（15 秒）");
     throw new Error("无法连接" + label + "：" + (error?.message || String(error)));
   } finally { clearTimeout(timeoutId); }
+  const endpoint = (() => {
+    try { return method + " " + new URL(url).pathname; }
+    catch { return method + " 面板 API"; }
+  })();
   let body = {};
   try { body = raw ? JSON.parse(raw) : {}; }
   catch {
-    if (!response.ok) throw new Error(label + "返回非 JSON 响应（HTTP " + response.status + "）：" + raw.slice(0, 180));
-    throw new Error(label + "返回了无法解析的 JSON 响应");
+    if (!response.ok) throw new Error(label + " " + endpoint + " 返回非 JSON 响应（HTTP " +
+      response.status + "）：" + raw.slice(0, 240));
+    throw new Error(label + " " + endpoint + " 返回了无法解析的 JSON 响应");
   }
   if (!response.ok) {
-    const detail = body.error || body.message || body.msg || ("HTTP " + response.status);
-    throw new Error(String(detail) + "（HTTP " + response.status + "）");
+    const detail = body.error || body.message || body.msg || raw.slice(0, 240) || ("HTTP " + response.status);
+    throw new Error(label + " " + endpoint + "：" + String(detail) + "（HTTP " + response.status + "）");
   }
   return body;
 }
