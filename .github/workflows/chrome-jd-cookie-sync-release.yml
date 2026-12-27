@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Release version
+        description: Release version (must match manifest.json)
         required: true
-        default: "1.0.0"
+        default: "1.0.1"
 
 permissions:
   contents: write
@@ -26,10 +26,15 @@ jobs:
         id: vars
         shell: bash
         run: |
+          MANIFEST_VERSION="$(node -p "require('./chrome-jd-cookie-sync/manifest.json').version")"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             VERSION="${{ inputs.version }}"
+            if [ "$VERSION" != "$MANIFEST_VERSION" ]; then
+              echo "输入版本 $VERSION 与 manifest.json 版本 $MANIFEST_VERSION 不一致"
+              exit 1
+            fi
           else
-            VERSION="1.0.0"
+            VERSION="$MANIFEST_VERSION"
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=chrome-extension-v$VERSION" >> "$GITHUB_OUTPUT"
@@ -44,7 +49,7 @@ jobs:
           test -s chrome-jd-cookie-sync/README.md
           node --check chrome-jd-cookie-sync/background.js
           node --check chrome-jd-cookie-sync/options.js
-          node -e "const m=require('./chrome-jd-cookie-sync/manifest.json'); if(m.manifest_version!==3) process.exit(1)"
+          node -e "const m=require('./chrome-jd-cookie-sync/manifest.json'); if(m.manifest_version!==3 || !m.host_permissions.includes('https://www.jd.com/*') || !m.host_permissions.includes('https://im-x.jd.com/*')) process.exit(1)"
 
       - name: Create ZIP
         shell: bash
