@@ -79,30 +79,29 @@ async function request(method, url, data, token, label) {
   }
   return body;
 }
-async function getCookieStoreForTab(tab) {
-  if (!tab || typeof tab.id !== "number") throw new Error("无法确定触发同步的京东标签页，请从已登录京东页面重新触发。");
-  const stores = await chrome.cookies.getAllCookieStores();
-  const store = stores.find(item => Array.isArray(item.tabIds) && item.tabIds.includes(tab.id));
-  if (!store) throw new Error("找不到当前" + (tab.incognito ? "无痕" : "普通") +
-    "窗口对应的 Cookie Store。请检查扩展的无痕模式权限。");
-  return store;
-}
 async function readCurrentJDCookie(tab) {
-  let store, cookies;
+  // Manifest 使用 incognito: "split"。普通与无痕窗口分别运行独立 service worker；
+  // Cookies API 未指定 storeId 时，读取当前扩展执行上下文对应的 Cookie Store。
+  const extensionIsIncognito = Boolean(chrome.extension.inIncognitoContext);
+  if (tab && typeof tab.incognito === "boolean" && tab.incognito !== extensionIsIncognito) {
+    throw new Error("标签页所属窗口与扩展执行环境不一致。请在对应窗口中点击扩展图标重新同步。");
+  }
+  let cookies;
   try {
-    store = await getCookieStoreForTab(tab);
-    cookies = await chrome.cookies.getAll({ url: COOKIE_SOURCE_URL, storeId: store.id });
+    cookies = await chrome.cookies.getAll({ url: COOKIE_SOURCE_URL });
   } catch (error) {
-    throw new Error("读取 im-x.jd.com 请求 Cookie 失败：" + (error?.message || String(error)) +
-      "。请确认 cookies 权限及 im-x.jd.com 主机权限。");
+    throw new Error("读取当前" + (extensionIsIncognito ? "无痕" : "普通") +
+      "窗口的 im-x.jd.com Cookie 失败：" + (error?.message || String(error)) +
+      "。请检查扩展是否允许在无痕模式运行，以及 cookies / im-x.jd.com 主机权限。");
   }
   const items = (cookies || []).filter(item => item && item.name && item.value !== undefined);
-  if (!items.length) throw new Error("没有读取到适用于 " + COOKIE_SOURCE_URL + " 的 Cookie。请先登录京东。");
+  if (!items.length) throw new Error("当前" + (extensionIsIncognito ? "无痕" : "普通") +
+    "窗口没有读取到适用于 " + COOKIE_SOURCE_URL + " 的 Cookie。请先在这个窗口登录京东。");
   const pinItem = items.find(item => item.name === "pin") || items.find(item => item.name === "pt_pin");
   const username = pinItem ? decodePin(pinItem.value) : "";
   if (!username) throw new Error("已读取 " + items.length + " 项 Cookie，但没有找到 pin 或 pt_pin。");
   const value = items.map(item => String(item.name) + "=" + String(item.value)).join("; ") + ";";
-  return { username, value, count: items.length, incognito: Boolean(tab.incognito), storeId: store.id };
+  return { username, value, count: items.length, incognito: extensionIsIncognito };
 }
 
 // 呆呆面板：POST /open-api/token；GET /envs；PUT /envs/{id} 或 POST /envs。
@@ -181,7 +180,7 @@ async function syncCookie(manual = false, sourceTab = null) {
   syncInProgress = true;
   let current;
   try {
-    await setStatus("正在读取京东 Cookie", "步骤 1/3：定位当前标签页所属 Cookie Store，读取 " +
+    await setStatus("正在读取京东 Cookie", "步骤 1/3：从当前扩展运行环境读取 " +
       COOKIE_SOURCE_URL + " 适用的 Cookie（包括 HttpOnly）…");
     current = await readCurrentJDCookie(sourceTab);
     await setStatus("京东 Cookie 读取成功", "步骤 1/3：账号 " + current.username + "；Cookie 条目 " +
