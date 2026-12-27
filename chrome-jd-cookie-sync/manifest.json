@@ -1,21 +1,36 @@
 {
   "manifest_version": 3,
   "name": "京东 Cookie 同步到呆呆面板",
-  "version": "1.0.4",
-  "description": "读取适用于 im-x.jd.com/dsp/np 的京东 Cookie（包括 HttpOnly），并按账号同步到呆呆面板。",
-  "permissions": ["cookies", "storage", "notifications"],
+  "version": "1.0.5",
+  "description": "读取当前京东标签页所属 Cookie Store 中适用于 im-x.jd.com/dsp/np 的 Cookie（包括 HttpOnly），并按账号同步到呆呆面板。",
+  "permissions": [
+    "cookies",
+    "storage",
+    "notifications"
+  ],
   "host_permissions": [
-    "https://www.jd.com/*",
+    "https://*.jd.com/*",
     "https://im-x.jd.com/*",
     "http://*/*",
     "https://*/*"
   ],
-  "background": { "service_worker": "background.js" },
+  "incognito": "spanning",
+  "background": {
+    "service_worker": "background.js"
+  },
   "options_page": "options.html",
-  "content_scripts": [{
-    "matches": ["https://www.jd.com/*"],
-    "js": ["capture.js"],
-    "run_at": "document_idle"
-  }],
-  "action": { "default_title": "京东 Cookie 同步设置" }
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.jd.com/*"
+      ],
+      "js": [
+        "capture.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "京东 Cookie 同步设置"
+  }
 }
