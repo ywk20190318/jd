@@ -46,9 +46,9 @@ function required(value, label) {
   return text;
 }
 function normalizeRoot(value, label, apiSuffix = "") {
-  const raw = String(value || "").trim().replace(/\\/+$/, "");
-  if (!raw || !/^https?:\\/\\//i.test(raw)) throw new Error(label + "地址未配置或格式错误");
-  return raw.replace(/\\/api(?:\\/v1)?$/i, "") + apiSuffix;
+  const raw = String(value || "").trim().replace(/\/+$/, "");
+  if (!raw || !/^https?:\/\//i.test(raw)) throw new Error(label + "地址未配置或格式错误");
+  return raw.replace(/\/api(?:\/v1)?$/i, "") + apiSuffix;
 }
 async function request(method, url, data, token, label) {
   const headers = { Accept: "application/json" };
