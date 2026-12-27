@@ -103,10 +103,28 @@ async function panelRequest(method, url, data, token) {
   return body;
 }
 
-async function readCurrentJDCookie() {
+async function getCookieStoreForTab(tab) {
+  if (!tab || typeof tab.id !== "number") {
+    throw new Error("无法确定触发同步的京东标签页。请从已登录京东的页面重新触发自动同步。");
+  }
+  const stores = await chrome.cookies.getAllCookieStores();
+  const store = stores.find(item => Array.isArray(item.tabIds) && item.tabIds.includes(tab.id));
+  if (!store) {
+    throw new Error("找不到当前京东标签页对应的 Cookie Store（" +
+      (tab.incognito ? "无痕" : "普通") + "窗口）。请检查扩展的无痕模式权限后重试。");
+  }
+  if (Boolean(store.incognito) !== Boolean(tab.incognito)) {
+    throw new Error("Cookie Store 类型与当前标签页不一致，已停止读取，避免误用普通窗口 Cookie。");
+  }
+  return store;
+}
+
+async function readCurrentJDCookie(tab) {
   let cookies;
+  let store;
   try {
-    cookies = await chrome.cookies.getAll({ url: COOKIE_SOURCE_URL });
+    store = await getCookieStoreForTab(tab);
+    cookies = await chrome.cookies.getAll({ url: COOKIE_SOURCE_URL, storeId: store.id });
   } catch (error) {
     throw new Error("读取 im-x.jd.com 请求 Cookie 失败：" + (error?.message || String(error)) +
       "。请确认扩展已启用 cookies 权限及 im-x.jd.com 主机权限。");
@@ -130,7 +148,7 @@ async function readCurrentJDCookie() {
   }
 
   const value = items.map(item => String(item.name) + "=" + String(item.value)).join("; ") + ";";
-  return { username, value, count: items.length };
+  return { username, value, count: items.length, incognito: Boolean(store.incognito), storeId: store.id };
 }
 
 async function getAccessToken(apiRoot, config) {
@@ -177,7 +195,7 @@ async function syncToDaidai(current, config) {
   return "呆呆面板：已新增 " + current.username;
 }
 
-async function syncCookie(manual = false) {
+async function syncCookie(manual = false, sourceTab = null) {
   if (syncInProgress) {
     await setStatus("同步进行中", "当前同步尚未完成，请稍后再试。");
     return;
@@ -186,7 +204,7 @@ async function syncCookie(manual = false) {
   let current;
   try {
     await setStatus("正在读取京东 Cookie", "读取 " + COOKIE_SOURCE_URL + " 适用的 Cookie（包含 HttpOnly）…");
-    current = await readCurrentJDCookie();
+    current = await readCurrentJDCookie(sourceTab);
     const data = await chrome.storage.local.get(STORAGE.config);
     const config = data[STORAGE.config] || {};
     await setStatus("正在同步", "京东账号：" + current.username + "\nCookie 条目：" + current.count + "\n目标：呆呆面板");
@@ -206,7 +224,7 @@ async function syncCookie(manual = false) {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "JD_COOKIE_CAPTURE_PAGE_READY" || message?.type === "JD_COOKIE_SYNC_NOW") {
-    void syncCookie(message.type === "JD_COOKIE_SYNC_NOW");
+    void syncCookie(message.type === "JD_COOKIE_SYNC_NOW", sender && sender.tab);
     sendResponse?.({ ok: true });
   }
 });
