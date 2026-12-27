@@ -1,5 +1,5 @@
 /* 京东实际请求 Cookie 捕获与双面板同步
- * 同时监听 www.jd.com 与 im-x.jd.com；不记录 Cookie 明文到控制台。
+ * 由 www.jd.com 页面触发，按 im-x.jd.com/dsp/np URL 读取 Cookie；不记录明文到控制台。
  */
 const ENV_NAME = "WEBJD_COOKIE";
 const STORAGE = { config: "config", status: "status", pending: "pendingCookie" };
@@ -17,9 +17,6 @@ async function notify(title, message, id = "jd-cookie-sync") {
     console.warn("通知显示失败：", error?.message || String(error));
   }
 }
-const TARGET_URLS = ["https://www.jd.com/*", "https://im-x.jd.com/*"];
-let syncTimer = null;
-
 const logStatus = async (status, detail) => {
   await chrome.storage.local.set({ [STORAGE.status]: { status, detail, time: Date.now() } });
 };
@@ -195,5 +192,5 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
 chrome.runtime.onInstalled.addListener(() => {
-  void logStatus("等待请求", "打开京东页面，等待 www.jd.com 或 im-x.jd.com 的请求。");
+  void logStatus("等待京东页面", "打开设置页并点击「打开京东并检测 Cookie」，扩展将按 im-x.jd.com/dsp/np 的 URL 读取 Cookie。");
 });
