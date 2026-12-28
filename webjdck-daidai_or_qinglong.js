@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         京东 WEBJD_COOKIE 呆呆面板自动同步
-// @version      1.3.7
+// @version      1.3.8
 // @updateURL    https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.js
 // @downloadURL  https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.js
 // @namespace    https://github.com/ywk20190318/jd
@@ -312,10 +312,14 @@
 
     if (matches.length > 0) {
       const target = matches[0];
+      // 更新前必须从面板列表中取得原备注；缺失时停止更新，避免 PUT 意外清空备注。
+      if (!Object.prototype.hasOwnProperty.call(target, 'remarks')) {
+        throw new Error('目标环境变量未返回原备注字段，已停止更新，避免修改或清空用户备注。');
+      }
       const updateBody = {
         name: ENV_NAME,
         value: current.value,
-        remarks: current.username,
+        remarks: target.remarks,
         enabled: true,
       };
       if (target.group !== undefined) updateBody.group = target.group;
