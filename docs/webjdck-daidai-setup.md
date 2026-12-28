@@ -1,7 +1,7 @@
 # WEBJD_COOKIE 油猴脚本配置与修改说明
 
 适用脚本：[webjdck-daidai_or_qinglong.js](https://github.com/ywk20190318/jd/blob/main/webjdck-daidai_or_qinglong.js)  
-当前说明对应脚本版本：**1.4.0**  
+当前说明对应脚本版本：**1.4.1**  
 同步目标：**呆呆面板、青龙面板**，环境变量名称均为 `WEBJD_COOKIE`；可选发送企业微信和 Telegram 通知。
 
 > 本文说明的是用户部署时需要填写的配置，以及哪些代码应保持原样。除非你明确需要改变脚本功能，否则不要修改 Cookie 读取、账号匹配、API 请求和写入逻辑。
@@ -21,26 +21,20 @@
 打开脚本，找到顶部的「用户配置区」。呆呆面板三个配置为必填；青龙和通知配置按需填写，不使用的留空即可：
 
 ```js
-// 呆呆面板网址：填写浏览器能够访问的站点根地址
+// 一、通知设置（可选）
+const QYWX_WEBHOOK = ''; // 企业微信机器人完整 Webhook
+const TG_BOT_TOKEN = ''; // Telegram Bot Token
+const TG_CHAT_ID = ''; // Telegram Chat ID
+
+// 二、呆呆面板设置（必填）
 const DAIDAI_PANEL_URL = 'http://127.0.0.1:5700';
-
-// 呆呆面板 Open API 应用的 App Key
 const DAIDAI_APP_KEY = '请填写你的_App_Key';
-
-// 对应应用的 App Secret
 const DAIDAI_APP_SECRET = '请填写你的_App_Secret';
 
-// 青龙面板根地址，不要添加 /open
+// 三、青龙面板设置（可选，不要添加 /open）
 const QINGLONG_PANEL_URL = '';
 const QINGLONG_CLIENT_ID = '';
 const QINGLONG_CLIENT_SECRET = '';
-
-// 企业微信机器人完整 Webhook 地址
-const QYWX_WEBHOOK = '';
-
-// Telegram Bot Token 与 Chat ID
-const TG_BOT_TOKEN = '';
-const TG_CHAT_ID = '';
 ```
 
 ### 1. DAIDAI_PANEL_URL
@@ -106,11 +100,11 @@ const DAIDAI_APP_SECRET = '你的实际_App_Secret';
 | `CONFIG_STORAGE_KEY`、`loadUserConfig()` | 保存并读取用户配置 | 不要改存储键，否则可能导致已有配置无法按预期读取 |
 | 自动同步倒计时及悬浮窗 | 页面打开后提示状态并触发同步 | 不影响面板地址和凭据配置，无需修改 |
 
-脚本 1.4.0 支持**呆呆面板 + 青龙面板双端同步**。青龙配置全部留空时跳过青龙；企业微信 Webhook 留空时跳过企业微信；Telegram 的 Bot Token 和 Chat ID 两项都填写才启用 Telegram。
+脚本 1.4.1 支持**呆呆面板 + 青龙面板双端同步**。顶部配置区和菜单配置顺序统一为：**通知 → 呆呆面板 → 青龙面板**。青龙配置全部留空时跳过青龙；企业微信 Webhook 留空时跳过企业微信；Telegram 的 Bot Token 和 Chat ID 两项都填写才启用 Telegram。
 
 ## 五、配置保存机制：修改脚本顶部后为何可能不生效
 
-脚本第一次运行时，会把顶部配置保存到 Tampermonkey 独立存储（键名为 `WEBJD_COOKIE_USER_CONFIG_V1`）。后续脚本更新时，优先读取已经保存的配置，以保护用户自己的面板地址和密钥。
+脚本第一次运行时，会把顶部配置保存到 Tampermonkey 独立存储（键名为 `WEBJD_COOKIE_USER_CONFIG_V1`）。后续脚本更新时，优先读取已经保存的配置，以保护用户自己的通知地址、面板地址和密钥。1.4.1 进一步改为按字段是否存在判断：即使用户主动把可选配置清空，空值也会被保留；新版本新增字段才补入默认值，不会用源码中的默认值覆盖已保存字段。
 
 因此：
 
@@ -188,4 +182,4 @@ const DAIDAI_APP_SECRET = '你的实际_App_Secret';
 
 ---
 
-**维护原则：** 日常部署只改用户配置区；青龙、企业微信和 Telegram 按需配置；网络白名单按需收紧；其余 Cookie 读取、账号识别、面板 API 和新增/更新逻辑保持原样。本文对应脚本 1.4.0，后续脚本逻辑变化时应同步复核本文。
+**维护原则：** 日常部署只改用户配置区；青龙、企业微信和 Telegram 按需配置；网络白名单按需收紧；其余 Cookie 读取、账号识别、面板 API 和新增/更新逻辑保持原样。本文对应脚本 1.4.1，后续脚本逻辑变化时应同步复核本文。
