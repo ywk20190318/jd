@@ -1,9 +1,9 @@
 name: Sync JDOOOK from upstream
 
 on:
-  # 每天执行一次（UTC 00:17），持续将上游 main 完整镜像到本仓库 JDOOOK 分支。
+  # 每天 16:02（UTC+8；GitHub Actions cron 使用 UTC，因此配置为 08:02 UTC）。
   schedule:
-    - cron: "17 0 * * *"
+    - cron: "2 8 * * *"
   # 工作流文件首次提交到 main 时立即同步一次；之后修改此工作流也会触发同步。
   push:
     branches:
