@@ -71,11 +71,11 @@ GitHub Actions 工作流位于 `.github/workflows/sync-jdoook.yml`：
 
 ## 京东 WEBJD_COOKIE 油猴脚本：一键安装与使用
 
-脚本支持把当前京东网页版的 `WEBJD_COOKIE` 同步到呆呆面板和青龙面板，并可选发送企业微信、Telegram 通知。
+标准安装文件使用 `.user.js` 后缀，点击 Raw 地址可直接进入 Tampermonkey 安装确认页。旧 `.js` 地址保留兼容，已安装旧版用户会通过更新元数据迁移到新安装地址。\n\n脚本支持把当前京东网页版的 `WEBJD_COOKIE` 同步到呆呆面板和青龙面板，并可选发送企业微信、Telegram 通知。
 
 ### 一键安装
 
-**[点击安装 WEBJD_COOKIE 油猴脚本（Tampermonkey）](https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.js)**
+**[点击安装 WEBJD_COOKIE 油猴脚本（Tampermonkey）](https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.user.js)**
 
 1. 先在 Chrome、Edge 或其他兼容浏览器中安装并启用 [Tampermonkey（篡改猴）](https://www.tampermonkey.net/) 扩展。
 2. 点击上方「点击安装」链接。Tampermonkey 会打开脚本安装页面，核对脚本名称后点击 **安装**。
@@ -106,7 +106,7 @@ GitHub Actions 工作流位于 `.github/workflows/sync-jdoook.yml`：
 
 ## 京东 WEBJD_COOKIE 油猴脚本配置说明
 
-本仓库的 [webjdck-daidai_or_qinglong.js](webjdck-daidai_or_qinglong.js) 用于将当前京东网页版 Cookie 同步到呆呆面板。部署时需要填写的配置、网络白名单说明、不要修改的代码区域、配置保存机制及常见问题，请查看：
+本仓库的 [webjdck-daidai_or_qinglong.user.js](webjdck-daidai_or_qinglong.user.js) 用于将当前京东网页版 Cookie 同步到呆呆面板。部署时需要填写的配置、网络白名单说明、不要修改的代码区域、配置保存机制及常见问题，请查看：
 
 - [WEBJD_COOKIE 油猴脚本配置与修改说明](docs/webjdck-daidai-setup.md)
 
