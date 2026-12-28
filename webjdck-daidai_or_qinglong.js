@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         京东 WEBJD_COOKIE 呆呆面板自动同步
-// @version      1.4.2
-// @updateURL    https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.js
+// @version      1.4.3
+// @updateURL    https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.user.js
 // @downloadURL  https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.js
 // @namespace    https://github.com/ywk20190318/jd
 // @description  读取京东网页版 Cookie，同步到呆呆面板和青龙，并支持企业微信/Telegram 通知。
