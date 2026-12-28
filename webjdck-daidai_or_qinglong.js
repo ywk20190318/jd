@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         京东 WEBJD_COOKIE 呆呆面板自动同步
-// @version      1.3.8
+// @version      1.4.0
 // @updateURL    https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.js
 // @downloadURL  https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.js
 // @namespace    https://github.com/ywk20190318/jd
-// @description  打开京东页面 5 秒后读取网页版 Cookie（额外校验 thor），以 pin/pt_pin/_pst 识别账号并同步到呆呆面板。
+// @description  读取京东网页版 Cookie，同步到呆呆面板和青龙，并支持企业微信/Telegram 通知。
 // @author       ywk20190318
 // @match        https://www.jd.com/*
 // @run-at       document-idle
@@ -36,6 +36,18 @@
   // 对应应用的 App Secret。建议该应用仅授予 envs（环境变量）权限。
   const DAIDAI_APP_SECRET = '请填写你的_App_Secret';
 
+  // 青龙面板根地址，例如 http://192.168.1.20:5700；不需要添加 /open。
+  const QINGLONG_PANEL_URL = '';
+  // 青龙「系统设置 -> 应用设置」创建应用后获得，应用需有环境变量读写权限。
+  const QINGLONG_CLIENT_ID = '';
+  const QINGLONG_CLIENT_SECRET = '';
+
+  // 企业微信机器人完整 Webhook 地址；留空表示不启用。
+  const QYWX_WEBHOOK = '';
+  // Telegram Bot Token 与 Chat ID；两项均填写才启用。
+  const TG_BOT_TOKEN = '';
+  const TG_CHAT_ID = '';
+
   // USER-CONFIG-END：用户配置区结束。
   // =======================================================================
 
@@ -43,9 +55,9 @@
   // 后续脚本更新即使替换了代码，也优先读取已保存配置，避免覆盖用户填写的地址和密钥。
   const CONFIG_STORAGE_KEY = 'WEBJD_COOKIE_USER_CONFIG_V1';
   const SCRIPT_USER_CONFIG = Object.freeze({
-    DAIDAI_PANEL_URL,
-    DAIDAI_APP_KEY,
-    DAIDAI_APP_SECRET,
+    DAIDAI_PANEL_URL, DAIDAI_APP_KEY, DAIDAI_APP_SECRET,
+    QINGLONG_PANEL_URL, QINGLONG_CLIENT_ID, QINGLONG_CLIENT_SECRET,
+    QYWX_WEBHOOK, TG_BOT_TOKEN, TG_CHAT_ID,
   });
   function loadUserConfig() {
     const saved = GM_getValue(CONFIG_STORAGE_KEY, null);
@@ -55,6 +67,12 @@
         DAIDAI_PANEL_URL: saved.DAIDAI_PANEL_URL || SCRIPT_USER_CONFIG.DAIDAI_PANEL_URL,
         DAIDAI_APP_KEY: saved.DAIDAI_APP_KEY || SCRIPT_USER_CONFIG.DAIDAI_APP_KEY,
         DAIDAI_APP_SECRET: saved.DAIDAI_APP_SECRET || SCRIPT_USER_CONFIG.DAIDAI_APP_SECRET,
+        QINGLONG_PANEL_URL: saved.QINGLONG_PANEL_URL || SCRIPT_USER_CONFIG.QINGLONG_PANEL_URL,
+        QINGLONG_CLIENT_ID: saved.QINGLONG_CLIENT_ID || SCRIPT_USER_CONFIG.QINGLONG_CLIENT_ID,
+        QINGLONG_CLIENT_SECRET: saved.QINGLONG_CLIENT_SECRET || SCRIPT_USER_CONFIG.QINGLONG_CLIENT_SECRET,
+        QYWX_WEBHOOK: saved.QYWX_WEBHOOK || SCRIPT_USER_CONFIG.QYWX_WEBHOOK,
+        TG_BOT_TOKEN: saved.TG_BOT_TOKEN || SCRIPT_USER_CONFIG.TG_BOT_TOKEN,
+        TG_CHAT_ID: saved.TG_CHAT_ID || SCRIPT_USER_CONFIG.TG_CHAT_ID,
       };
     }
     GM_setValue(CONFIG_STORAGE_KEY, SCRIPT_USER_CONFIG);
@@ -336,6 +354,120 @@
     return '呆呆面板：已新增 ' + current.username;
   }
 
+  function qinglongApiRoot() {
+    const raw = String(USER_CONFIG.QINGLONG_PANEL_URL || '').trim().replace(/\/+$/, '');
+    if (!raw) throw new Error('未配置青龙面板，已跳过青龙同步');
+    if (!/^https?:\/\//i.test(raw)) throw new Error('青龙面板地址必须以 http:// 或 https:// 开头');
+    return raw.replace(/\/open$/i, '') + '/open';
+  }
+
+  function checkQinglongResponse(body, action) {
+    if (!body || (body.code !== undefined && body.code !== 0 && body.code !== 200)) {
+      throw new Error('青龙' + action + '失败：' + ((body && (body.message || body.msg)) || '接口返回异常'));
+    }
+    return body.data;
+  }
+
+  async function getQinglongToken(apiRoot) {
+    const id = requireConfigured(USER_CONFIG.QINGLONG_CLIENT_ID, '青龙 Client ID');
+    const secret = requireConfigured(USER_CONFIG.QINGLONG_CLIENT_SECRET, '青龙 Client Secret');
+    const query = new URLSearchParams({ client_id: id, client_secret: secret });
+    const body = await gmRequest('GET', apiRoot + '/auth/token?' + query.toString());
+    const data = checkQinglongResponse(body, '获取 Token');
+    const token = data && (data.token || data.access_token);
+    if (!token) throw new Error('青龙未返回有效 Token，请检查应用凭据及权限');
+    return token;
+  }
+
+  async function syncToQinglong(current) {
+    const apiRoot = qinglongApiRoot();
+    const token = await getQinglongToken(apiRoot);
+    const query = new URLSearchParams({ searchValue: ENV_NAME });
+    const body = await gmRequest('GET', apiRoot + '/envs?' + query.toString(), undefined, token);
+    const data = checkQinglongResponse(body, '读取环境变量');
+    const rows = Array.isArray(data) ? data : (data && Array.isArray(data.list) ? data.list : null);
+    if (!rows) throw new Error('青龙环境变量列表格式异常，已停止写入');
+    const username = normalizeUsername(current.username);
+    const matches = rows.filter((item) => item && item.name === ENV_NAME &&
+      (normalizeUsername(item.remarks) === username ||
+       normalizeUsername(extractUsername(item.value)) === username))
+      .sort((a, b) => Number(a.id) - Number(b.id));
+    if (matches.length) {
+      const target = matches[0];
+      const update = { id: target.id, name: ENV_NAME, value: current.value };
+      if (Object.prototype.hasOwnProperty.call(target, 'remarks')) update.remarks = target.remarks;
+      const result = await gmRequest('PUT', apiRoot + '/envs', update, token);
+      checkQinglongResponse(result, '更新环境变量');
+      return '青龙：已更新 ' + current.username + '（ID ' + target.id + '）';
+    }
+    const result = await gmRequest('POST', apiRoot + '/envs', [{
+      name: ENV_NAME, value: current.value, remarks: current.username,
+    }], token);
+    checkQinglongResponse(result, '新增环境变量');
+    return '青龙：已新增 ' + current.username;
+  }
+
+  function notifyRequest(method, url, data, label) {
+    return new Promise((resolve, reject) => {
+      GM_xmlhttpRequest({
+        method, url, headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        data: JSON.stringify(data), timeout: REQUEST_TIMEOUT,
+        onload(response) {
+          let body = {};
+          try { body = response.responseText ? JSON.parse(response.responseText) : {}; }
+          catch (_) { reject(new Error(label + '响应格式异常')); return; }
+          if (response.status < 200 || response.status >= 300) {
+            reject(new Error(label + '发送失败（HTTP ' + response.status + '）')); return;
+          }
+          resolve(body);
+        },
+        onerror() { reject(new Error(label + '网络连接失败')); },
+        ontimeout() { reject(new Error(label + '请求超时')); },
+      });
+    });
+  }
+
+  async function sendNotifications(title, content) {
+    const tasks = [];
+    const webhook = String(USER_CONFIG.QYWX_WEBHOOK || '').trim();
+    if (webhook) {
+      tasks.push((async () => {
+        const result = await notifyRequest('POST', webhook, {
+          msgtype: 'text', text: { content: title + '\n' + content },
+        }, '企业微信');
+        if (result.errcode !== undefined && result.errcode !== 0) {
+          throw new Error('企业微信发送失败（错误码 ' + result.errcode + '）');
+        }
+        return '企业微信：已发送';
+      })());
+    }
+    const botToken = String(USER_CONFIG.TG_BOT_TOKEN || '').trim();
+    const chatId = String(USER_CONFIG.TG_CHAT_ID || '').trim();
+    if (botToken && chatId) {
+      tasks.push((async () => {
+        const result = await notifyRequest('POST',
+          'https://api.telegram.org/bot' + encodeURIComponent(botToken) + '/sendMessage',
+          { chat_id: chatId, text: title + '\n' + content, disable_web_page_preview: true },
+          'Telegram');
+        if (!result.ok) throw new Error('Telegram 发送失败：' + (result.description || '接口拒绝请求'));
+        return 'Telegram：已发送';
+      })());
+    }
+    if (!tasks.length) return [];
+    const results = await Promise.allSettled(tasks);
+    return results.map((item) => item.status === 'fulfilled' ? item.value :
+      ('通知失败：' + (item.reason && item.reason.message ? item.reason.message : '未知错误')));
+  }
+
+  async function testNotifications() {
+    const results = await sendNotifications('WEBJD_COOKIE 通知测试', '通知通道配置测试成功。');
+    if (!results.length) {
+      alert('尚未配置企业微信 Webhook 或 Telegram Bot Token + Chat ID。');
+      return;
+    }
+    alert(results.join('\n'));
+  }
+
   let syncInProgress = false;
 
   async function syncCookie(manual = false, detectedCookie = null) {
@@ -363,13 +495,27 @@
 
     updateFloating('正在同步：' + current.username, '呆呆面板：同步中…');
     try {
-      const message = await syncToDaidai(current);
-      log(message);
-      updateFloating('同步完成', '京东账号：' + current.username + '\n✓ ' + message);
+      const messages = [];
+      try { messages.push(await syncToDaidai(current)); }
+      catch (error) { messages.push('呆呆面板失败：' + (error.message || error)); }
+      if (String(USER_CONFIG.QINGLONG_PANEL_URL || '').trim()) {
+        try { messages.push(await syncToQinglong(current)); }
+        catch (error) { messages.push('青龙失败：' + (error.message || error)); }
+      }
+      const failed = messages.some((item) => /失败/.test(item));
+      const summary = messages.join('\n');
+      log(summary);
+      updateFloating(failed ? '同步部分失败' : '同步完成', '京东账号：' + current.username + '\n' + summary);
+      const notifyResult = await sendNotifications(failed ? '京东 Cookie 同步异常' : '京东 Cookie 同步成功',
+        '京东账号：' + current.username + '\n' + summary);
+      notifyResult.forEach((item) => log(item));
     } catch (error) {
       const reason = error && error.message ? error.message : String(error);
-      console.error('[WEBJD_COOKIE 同步] 呆呆面板失败：', reason);
-      updateFloating('同步失败', '京东账号：' + current.username + '\n✗ 呆呆面板：' + reason);
+      console.error('[WEBJD_COOKIE 同步] 同步失败：', reason);
+      updateFloating('同步失败', '京东账号：' + current.username + '\n✗ ' + reason);
+      const notifyResult = await sendNotifications('京东 Cookie 同步失败',
+        '京东账号：' + current.username + '\n失败原因：' + reason);
+      notifyResult.forEach((item) => log(item));
     }
     syncInProgress = false;
   }
@@ -377,26 +523,34 @@
   // 手动同步入口：登录后也可随时从 Tampermonkey 菜单重新同步。
   GM_registerMenuCommand('立即同步 WEBJD_COOKIE 到呆呆面板', () => syncCookie(true));
 
-  // 可随时重新填写呆呆面板配置；新值会保存到 Tampermonkey 存储。
-  GM_registerMenuCommand('重新配置呆呆面板', () => {
+  // 统一配置入口：呆呆面板必填；青龙、企业微信和 Telegram 均为可选。
+  GM_registerMenuCommand('配置同步面板与通知', () => {
     const fields = [
-      ['DAIDAI_PANEL_URL', '呆呆面板地址', USER_CONFIG.DAIDAI_PANEL_URL],
-      ['DAIDAI_APP_KEY', '呆呆面板 App Key', USER_CONFIG.DAIDAI_APP_KEY],
-      ['DAIDAI_APP_SECRET', '呆呆面板 App Secret', USER_CONFIG.DAIDAI_APP_SECRET],
+      ['DAIDAI_PANEL_URL', '呆呆面板地址（必填）', USER_CONFIG.DAIDAI_PANEL_URL],
+      ['DAIDAI_APP_KEY', '呆呆面板 App Key（必填）', USER_CONFIG.DAIDAI_APP_KEY],
+      ['DAIDAI_APP_SECRET', '呆呆面板 App Secret（必填）', USER_CONFIG.DAIDAI_APP_SECRET],
+      ['QINGLONG_PANEL_URL', '青龙面板地址（可留空关闭）', USER_CONFIG.QINGLONG_PANEL_URL],
+      ['QINGLONG_CLIENT_ID', '青龙 Client ID（可留空关闭）', USER_CONFIG.QINGLONG_CLIENT_ID],
+      ['QINGLONG_CLIENT_SECRET', '青龙 Client Secret（可留空关闭）', USER_CONFIG.QINGLONG_CLIENT_SECRET],
+      ['QYWX_WEBHOOK', '企业微信机器人 Webhook（可留空关闭）', USER_CONFIG.QYWX_WEBHOOK],
+      ['TG_BOT_TOKEN', 'Telegram Bot Token（可留空关闭）', USER_CONFIG.TG_BOT_TOKEN],
+      ['TG_CHAT_ID', 'Telegram Chat ID（可留空关闭）', USER_CONFIG.TG_CHAT_ID],
     ];
     const updated = Object.assign({}, USER_CONFIG);
     for (const [key, label, current] of fields) {
       const value = prompt(label, current || '');
-      if (value === null || !value.trim()) {
-        alert('配置未修改。');
-        return;
+      if (value === null) { alert('配置未修改。'); return; }
+      if (['DAIDAI_PANEL_URL','DAIDAI_APP_KEY','DAIDAI_APP_SECRET'].includes(key) && !value.trim()) {
+        alert(label + '不能为空，配置未保存。'); return;
       }
       updated[key] = value.trim();
     }
     GM_setValue(CONFIG_STORAGE_KEY, updated);
-    alert('呆呆面板配置已保存，刷新页面后生效。');
+    alert('配置已保存，刷新页面后生效。');
     location.reload();
   });
+
+  GM_registerMenuCommand('测试企业微信 / Telegram 通知', () => testNotifications());
 
   // 网页右下角悬浮状态窗：展示自动同步倒计时、账号及呆呆面板执行结果。
   let floatingPanel;
@@ -451,10 +605,10 @@
   // 页面打开 5 秒后执行一次；悬浮窗显示倒计时和最终结果。
   createFloatingPanel();
   let secondsLeft = 5;
-  updateFloating('5 秒后自动同步', '将使用 pin 识别账号，并同步到呆呆面板 WEBJD_COOKIE。');
+  updateFloating('5 秒后自动同步', '将读取当前京东 Cookie，并同步到已启用的面板。');
   const countdownTimer = window.setInterval(() => {
     secondsLeft -= 1;
-    if (secondsLeft > 0) updateFloating(secondsLeft + ' 秒后自动同步', '将使用 pin 识别账号，并同步 WEBJD_COOKIE。');
+    if (secondsLeft > 0) updateFloating(secondsLeft + ' 秒后自动同步', '将同步 WEBJD_COOKIE 到已启用的面板。');
     else window.clearInterval(countdownTimer);
   }, 1000);
   window.setTimeout(() => {
