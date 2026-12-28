@@ -325,11 +325,11 @@
     try {
       const message = await syncToDaidai(current);
       log(message);
-      updateFloating('同步完成', '京东账号：' + current.username + '\\n✓ ' + message);
+      updateFloating('同步完成', '京东账号：' + current.username + '\n✓ ' + message);
     } catch (error) {
       const reason = error && error.message ? error.message : String(error);
       console.error('[WEBJD_COOKIE 同步] 呆呆面板失败：', reason);
-      updateFloating('同步失败', '京东账号：' + current.username + '\\n✗ 呆呆面板：' + reason);
+      updateFloating('同步失败', '京东账号：' + current.username + '\n✗ 呆呆面板：' + reason);
     }
     syncInProgress = false;
   }
