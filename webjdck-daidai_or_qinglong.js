@@ -4,7 +4,7 @@
 // @updateURL    https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.js
 // @downloadURL  https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.js
 // @namespace    https://github.com/ywk20190318/jd
-// @description  打开京东页面 5 秒后读取 im-x.jd.com/dsp/np 请求适用的完整 Cookie，以 pin/pt_pin 识别账号并同步到呆呆面板。
+// @description  打开京东页面 5 秒后读取网页版 Cookie（额外校验 thor），以 pin/pt_pin/_pst 识别账号并同步到呆呆面板。
 // @author       ywk20190318
 // @match        https://www.jd.com/*
 // @run-at       document-idle
