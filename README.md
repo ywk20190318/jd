@@ -69,6 +69,41 @@ GitHub Actions 工作流位于 `.github/workflows/sync-jdoook.yml`：
 2026-12-23 已对照 `main` 与 `JDOOOK` 当前镜像，审计报告位于 [tool/analysis/conc-readiness.md](tool/analysis/conc-readiness.md)。上游更新会替换加密载荷，历史 desi 补丁需按当前载荷重新核对；conc 仍未实现，需先解决参数透传和账号/代理/后台任务/互助流程的线程安全审计。
 
 
+## 京东 WEBJD_COOKIE 油猴脚本：一键安装与使用
+
+脚本支持把当前京东网页版的 `WEBJD_COOKIE` 同步到呆呆面板和青龙面板，并可选发送企业微信、Telegram 通知。
+
+### 一键安装
+
+**[点击安装 WEBJD_COOKIE 油猴脚本（Tampermonkey）](https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.js)**
+
+1. 先在 Chrome、Edge 或其他兼容浏览器中安装并启用 [Tampermonkey（篡改猴）](https://www.tampermonkey.net/) 扩展。
+2. 点击上方「点击安装」链接。Tampermonkey 会打开脚本安装页面，核对脚本名称后点击 **安装**。
+3. 安装完成后，打开 [京东网页版](https://www.jd.com/) 并登录需要同步的京东账号。
+4. 点击浏览器工具栏的 Tampermonkey 图标，在脚本菜单中选择 **「配置同步面板与通知」**。
+5. 按顺序填写配置：**通知 → 呆呆面板 → 青龙面板**。呆呆面板地址、App Key、App Secret 为必填；企业微信、Telegram 和青龙面板按需填写，不使用的项目留空即可。
+6. 保存后页面会自动刷新。脚本在京东页面打开后约 5 秒自动同步，也可以从 Tampermonkey 菜单选择 **「立即同步 WEBJD_COOKIE 到呆呆面板」** 手动执行。
+7. 配置了通知时，可选择 **「测试企业微信 / Telegram 通知」** 检查通知通道。
+
+### 更新脚本与配置保留
+
+- 脚本地址固定为上方 raw 安装地址；Tampermonkey 检测到更新后可直接更新脚本，无需重新安装。
+- 通知、呆呆面板、青龙面板共 9 项配置会保存在 Tampermonkey 独立存储中。**脚本更新不会用新版本默认值覆盖已经保存的配置**。
+- 后续需要更换地址、密钥或通知配置时，使用菜单 **「配置同步面板与通知」** 修改并保存，不需要手动编辑脚本源码。
+- 首次安装后应立即通过配置菜单填写自己的面板和通知信息。源码中的示例值仅用于首次初始化，不能直接用于真实面板。
+- 如果脚本更新后未出现新菜单，可在 Tampermonkey 中检查脚本是否启用，并刷新京东页面。
+
+### 配置及故障排查
+
+详细配置要求、青龙 OpenAPI 权限、网络访问白名单、账号匹配规则和常见问题，参见：
+
+- [WEBJD_COOKIE 油猴脚本配置与修改说明](docs/webjdck-daidai-setup.md)
+- [查看脚本源码](webjdck-daidai_or_qinglong.js)
+
+**安全提醒：** 不要把京东 Cookie、呆呆 App Secret、青龙 Client Secret、Telegram Bot Token 或企业微信 Webhook 提交到 GitHub，也不要在公开 Issue 或群聊中发送这些凭据。
+
+---
+
 ## 京东 WEBJD_COOKIE 油猴脚本配置说明
 
 本仓库的 [webjdck-daidai_or_qinglong.js](webjdck-daidai_or_qinglong.js) 用于将当前京东网页版 Cookie 同步到呆呆面板。部署时需要填写的配置、网络白名单说明、不要修改的代码区域、配置保存机制及常见问题，请查看：
