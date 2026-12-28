@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         京东 WEBJD_COOKIE 呆呆面板自动同步
-// @version      1.4.1
+// @version      1.4.2
 // @updateURL    https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.js
 // @downloadURL  https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.js
 // @namespace    https://github.com/ywk20190318/jd
@@ -24,7 +24,7 @@
   // ==================== 用户配置区（更新脚本时请保留此区域） ====================
   // 提示： 用户内网ip 提交到上方 第17行  connect  *    比如  将* 改为 192.168.1.2（你的呆呆面板内网 IP）
   // 或者到  设置 XHR 安全  域名白名单 里面填上你的内网ip   这两个效果是相同的，但是在脚本里面改的是源域名，手动设置只能临时白名单
-  // USER-CONFIG-START：以下变量由用户自行填写；后续版本更新不得覆盖此区域。
+  // USER-CONFIG-START：配置顺序固定为「通知 → 呆呆面板 → 青龙面板」。首次运行会保存全部字段；后续更新优先读取 Tampermonkey 存储，不会用新版默认值覆盖已保存配置。
 
   // ==================== 一、通知设置（放在最前面，可选） ====================
   // 企业微信机器人完整 Webhook 地址；留空表示不启用。
@@ -52,8 +52,8 @@
   // USER-CONFIG-END：用户配置区结束。
   // =======================================================================
 
-  // 首次运行时把上面的用户变量保存到 Tampermonkey 独立存储。
-  // 后续脚本更新即使替换了代码，也优先读取已保存配置，避免覆盖用户填写的地址和密钥。
+  // 配置持久化（1.4.2）：通知、呆呆面板、青龙面板共 9 个字段统一保存到 Tampermonkey 独立存储。
+  // 后续脚本更新即使替换了源码，也优先读取已保存配置；新版本新增字段才补默认值，旧字段（包括用户主动清空的可选字段）均不被覆盖。
   const CONFIG_STORAGE_KEY = 'WEBJD_COOKIE_USER_CONFIG_V1';
   const SCRIPT_USER_CONFIG = Object.freeze({
     DAIDAI_PANEL_URL, DAIDAI_APP_KEY, DAIDAI_APP_SECRET,
@@ -522,7 +522,7 @@
   // 手动同步入口：登录后也可随时从 Tampermonkey 菜单重新同步。
   GM_registerMenuCommand('立即同步 WEBJD_COOKIE 到呆呆面板', () => syncCookie(true));
 
-  // 统一配置入口：依次配置通知、呆呆面板、青龙面板；呆呆面板必填，其余可选。
+  // 统一配置入口：顺序固定为通知 -> 呆呆面板 -> 青龙面板；所有字段保存到同一个持久化配置对象，脚本更新不会重置。
   GM_registerMenuCommand('配置同步面板与通知', () => {
     // 菜单配置顺序：通知 -> 呆呆面板 -> 青龙面板。
     const fields = [
