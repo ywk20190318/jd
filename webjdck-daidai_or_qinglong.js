@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         京东 WEBJD_COOKIE 呆呆面板自动同步
-// @version      1.4.0
+// @version      1.4.1
 // @updateURL    https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.js
 // @downloadURL  https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.js
 // @namespace    https://github.com/ywk20190318/jd
@@ -26,27 +26,28 @@
   // 或者到  设置 XHR 安全  域名白名单 里面填上你的内网ip   这两个效果是相同的，但是在脚本里面改的是源域名，手动设置只能临时白名单
   // USER-CONFIG-START：以下变量由用户自行填写；后续版本更新不得覆盖此区域。
 
-  // 呆呆面板网址，只填站点根地址，不要在末尾添加 /api 或 /api/v1。
-  // 示例：http://192.168.1.10:5700
-  const DAIDAI_PANEL_URL = 'http://127.0.0.1:5700';
-
-  // 呆呆面板「系统设置 -> Open API」中创建应用后获得的 App Key。
-  const DAIDAI_APP_KEY = '请填写你的_App_Key';
-
-  // 对应应用的 App Secret。建议该应用仅授予 envs（环境变量）权限。
-  const DAIDAI_APP_SECRET = '请填写你的_App_Secret';
-
-  // 青龙面板根地址，例如 http://192.168.1.20:5700；不需要添加 /open。
-  const QINGLONG_PANEL_URL = '';
-  // 青龙「系统设置 -> 应用设置」创建应用后获得，应用需有环境变量读写权限。
-  const QINGLONG_CLIENT_ID = '';
-  const QINGLONG_CLIENT_SECRET = '';
-
+  // ==================== 一、通知设置（放在最前面，可选） ====================
   // 企业微信机器人完整 Webhook 地址；留空表示不启用。
   const QYWX_WEBHOOK = '';
   // Telegram Bot Token 与 Chat ID；两项均填写才启用。
   const TG_BOT_TOKEN = '';
   const TG_CHAT_ID = '';
+
+  // ==================== 二、呆呆面板设置（必填） ====================
+  // 呆呆面板网址，只填站点根地址，不要在末尾添加 /api 或 /api/v1。
+  // 示例：http://192.168.1.10:5700
+  const DAIDAI_PANEL_URL = 'http://127.0.0.1:5700';
+  // 呆呆面板「系统设置 -> Open API」中创建应用后获得的 App Key。
+  const DAIDAI_APP_KEY = '请填写你的_App_Key';
+  // 对应应用的 App Secret。建议该应用仅授予 envs（环境变量）权限。
+  const DAIDAI_APP_SECRET = '请填写你的_App_Secret';
+
+  // ==================== 三、青龙面板设置（可选） ====================
+  // 青龙面板根地址，例如 http://192.168.1.20:5700；不需要添加 /open。
+  const QINGLONG_PANEL_URL = '';
+  // 青龙「系统设置 -> 应用设置」创建应用后获得，应用需有环境变量读写权限。
+  const QINGLONG_CLIENT_ID = '';
+  const QINGLONG_CLIENT_SECRET = '';
 
   // USER-CONFIG-END：用户配置区结束。
   // =======================================================================
@@ -63,17 +64,13 @@
     const saved = GM_getValue(CONFIG_STORAGE_KEY, null);
     if (saved && typeof saved === 'object') {
       // 仅读取当前版本支持的配置字段，兼容旧版本已保存的三项呆呆面板配置。
-      return {
-        DAIDAI_PANEL_URL: saved.DAIDAI_PANEL_URL || SCRIPT_USER_CONFIG.DAIDAI_PANEL_URL,
-        DAIDAI_APP_KEY: saved.DAIDAI_APP_KEY || SCRIPT_USER_CONFIG.DAIDAI_APP_KEY,
-        DAIDAI_APP_SECRET: saved.DAIDAI_APP_SECRET || SCRIPT_USER_CONFIG.DAIDAI_APP_SECRET,
-        QINGLONG_PANEL_URL: saved.QINGLONG_PANEL_URL || SCRIPT_USER_CONFIG.QINGLONG_PANEL_URL,
-        QINGLONG_CLIENT_ID: saved.QINGLONG_CLIENT_ID || SCRIPT_USER_CONFIG.QINGLONG_CLIENT_ID,
-        QINGLONG_CLIENT_SECRET: saved.QINGLONG_CLIENT_SECRET || SCRIPT_USER_CONFIG.QINGLONG_CLIENT_SECRET,
-        QYWX_WEBHOOK: saved.QYWX_WEBHOOK || SCRIPT_USER_CONFIG.QYWX_WEBHOOK,
-        TG_BOT_TOKEN: saved.TG_BOT_TOKEN || SCRIPT_USER_CONFIG.TG_BOT_TOKEN,
-        TG_CHAT_ID: saved.TG_CHAT_ID || SCRIPT_USER_CONFIG.TG_CHAT_ID,
-      };
+      // 按字段是否存在判断，不用 ||：用户主动清空可选项时也必须保留空值。
+      // 新版本新增字段时自动补默认值；旧版本已保存的字段不会被源码默认值覆盖。
+      const config = Object.assign({}, SCRIPT_USER_CONFIG);
+      for (const key of Object.keys(SCRIPT_USER_CONFIG)) {
+        if (Object.prototype.hasOwnProperty.call(saved, key)) config[key] = saved[key];
+      }
+      return config;
     }
     GM_setValue(CONFIG_STORAGE_KEY, SCRIPT_USER_CONFIG);
     return Object.assign({}, SCRIPT_USER_CONFIG);
@@ -525,18 +522,19 @@
   // 手动同步入口：登录后也可随时从 Tampermonkey 菜单重新同步。
   GM_registerMenuCommand('立即同步 WEBJD_COOKIE 到呆呆面板', () => syncCookie(true));
 
-  // 统一配置入口：呆呆面板必填；青龙、企业微信和 Telegram 均为可选。
+  // 统一配置入口：依次配置通知、呆呆面板、青龙面板；呆呆面板必填，其余可选。
   GM_registerMenuCommand('配置同步面板与通知', () => {
+    // 菜单配置顺序：通知 -> 呆呆面板 -> 青龙面板。
     const fields = [
-      ['DAIDAI_PANEL_URL', '呆呆面板地址（必填）', USER_CONFIG.DAIDAI_PANEL_URL],
-      ['DAIDAI_APP_KEY', '呆呆面板 App Key（必填）', USER_CONFIG.DAIDAI_APP_KEY],
-      ['DAIDAI_APP_SECRET', '呆呆面板 App Secret（必填）', USER_CONFIG.DAIDAI_APP_SECRET],
-      ['QINGLONG_PANEL_URL', '青龙面板地址（可留空关闭）', USER_CONFIG.QINGLONG_PANEL_URL],
-      ['QINGLONG_CLIENT_ID', '青龙 Client ID（可留空关闭）', USER_CONFIG.QINGLONG_CLIENT_ID],
-      ['QINGLONG_CLIENT_SECRET', '青龙 Client Secret（可留空关闭）', USER_CONFIG.QINGLONG_CLIENT_SECRET],
-      ['QYWX_WEBHOOK', '企业微信机器人 Webhook（可留空关闭）', USER_CONFIG.QYWX_WEBHOOK],
+      ['QYWX_WEBHOOK', '一、企业微信机器人 Webhook（可留空关闭）', USER_CONFIG.QYWX_WEBHOOK],
       ['TG_BOT_TOKEN', 'Telegram Bot Token（可留空关闭）', USER_CONFIG.TG_BOT_TOKEN],
       ['TG_CHAT_ID', 'Telegram Chat ID（可留空关闭）', USER_CONFIG.TG_CHAT_ID],
+      ['DAIDAI_PANEL_URL', '二、呆呆面板地址（必填）', USER_CONFIG.DAIDAI_PANEL_URL],
+      ['DAIDAI_APP_KEY', '呆呆面板 App Key（必填）', USER_CONFIG.DAIDAI_APP_KEY],
+      ['DAIDAI_APP_SECRET', '呆呆面板 App Secret（必填）', USER_CONFIG.DAIDAI_APP_SECRET],
+      ['QINGLONG_PANEL_URL', '三、青龙面板地址（可留空关闭）', USER_CONFIG.QINGLONG_PANEL_URL],
+      ['QINGLONG_CLIENT_ID', '青龙 Client ID（可留空关闭）', USER_CONFIG.QINGLONG_CLIENT_ID],
+      ['QINGLONG_CLIENT_SECRET', '青龙 Client Secret（可留空关闭）', USER_CONFIG.QINGLONG_CLIENT_SECRET],
     ];
     const updated = Object.assign({}, USER_CONFIG);
     for (const [key, label, current] of fields) {
