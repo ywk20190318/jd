@@ -50,7 +50,12 @@
   function loadUserConfig() {
     const saved = GM_getValue(CONFIG_STORAGE_KEY, null);
     if (saved && typeof saved === 'object') {
-      return Object.assign({}, SCRIPT_USER_CONFIG, saved);
+      // 只读取本脚本当前支持的呆呆面板字段，不沿用旧版青龙配置。
+      return {
+        DAIDAI_PANEL_URL: saved.DAIDAI_PANEL_URL || SCRIPT_USER_CONFIG.DAIDAI_PANEL_URL,
+        DAIDAI_APP_KEY: saved.DAIDAI_APP_KEY || SCRIPT_USER_CONFIG.DAIDAI_APP_KEY,
+        DAIDAI_APP_SECRET: saved.DAIDAI_APP_SECRET || SCRIPT_USER_CONFIG.DAIDAI_APP_SECRET,
+      };
     }
     GM_setValue(CONFIG_STORAGE_KEY, SCRIPT_USER_CONFIG);
     return Object.assign({}, SCRIPT_USER_CONFIG);
