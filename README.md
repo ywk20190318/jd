@@ -98,7 +98,7 @@ GitHub Actions 工作流位于 `.github/workflows/sync-jdoook.yml`：
 详细配置要求、青龙 OpenAPI 权限、网络访问白名单、账号匹配规则和常见问题，参见：
 
 - [WEBJD_COOKIE 油猴脚本配置与修改说明](docs/webjdck-daidai-setup.md)
-- [查看脚本源码](webjdck-daidai_or_qinglong.js)
+- [查看脚本源码](webjdck-daidai_or_qinglong.user.js)
 
 **安全提醒：** 不要把京东 Cookie、呆呆 App Secret、青龙 Client Secret、Telegram Bot Token 或企业微信 Webhook 提交到 GitHub，也不要在公开 Issue 或群聊中发送这些凭据。
 
