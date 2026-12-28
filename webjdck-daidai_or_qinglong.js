@@ -62,7 +62,7 @@
   function loadUserConfig() {
     const saved = GM_getValue(CONFIG_STORAGE_KEY, null);
     if (saved && typeof saved === 'object') {
-      // 只读取本脚本当前支持的呆呆面板字段，只保留当前版本支持的呆呆面板字段。
+      // 仅读取当前版本支持的配置字段，兼容旧版本已保存的三项呆呆面板配置。
       return {
         DAIDAI_PANEL_URL: saved.DAIDAI_PANEL_URL || SCRIPT_USER_CONFIG.DAIDAI_PANEL_URL,
         DAIDAI_APP_KEY: saved.DAIDAI_APP_KEY || SCRIPT_USER_CONFIG.DAIDAI_APP_KEY,
