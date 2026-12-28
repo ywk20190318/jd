@@ -2,7 +2,7 @@
 // @name         京东 WEBJD_COOKIE 呆呆面板自动同步
 // @version      1.4.3
 // @updateURL    https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.user.js
-// @downloadURL  https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.js
+// @downloadURL  https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.user.js
 // @namespace    https://github.com/ywk20190318/jd
 // @description  读取京东网页版 Cookie，同步到呆呆面板和青龙，并支持企业微信/Telegram 通知。
 // @author       ywk20190318
@@ -327,6 +327,8 @@
 
     if (matches.length > 0) {
       const target = matches[0];
+      current.panelRemarks = current.panelRemarks || {};
+      current.panelRemarks.daidai = String(target.remarks || '').trim();
       // 更新前必须从面板列表中取得原备注；缺失时停止更新，避免 PUT 意外清空备注。
       if (!Object.prototype.hasOwnProperty.call(target, 'remarks')) {
         throw new Error('目标环境变量未返回原备注字段，已停止更新，避免修改或清空用户备注。');
@@ -348,6 +350,8 @@
       remarks: current.username,
       enabled: true,
     }, token);
+    current.panelRemarks = current.panelRemarks || {};
+    current.panelRemarks.daidai = current.username;
     return '呆呆面板：已新增 ' + current.username;
   }
 
@@ -391,6 +395,8 @@
       .sort((a, b) => Number(a.id) - Number(b.id));
     if (matches.length) {
       const target = matches[0];
+      current.panelRemarks = current.panelRemarks || {};
+      current.panelRemarks.qinglong = String(target.remarks || '').trim();
       const update = { id: target.id, name: ENV_NAME, value: current.value };
       if (Object.prototype.hasOwnProperty.call(target, 'remarks')) update.remarks = target.remarks;
       const result = await gmRequest('PUT', apiRoot + '/envs', update, token);
@@ -401,6 +407,8 @@
       name: ENV_NAME, value: current.value, remarks: current.username,
     }], token);
     checkQinglongResponse(result, '新增环境变量');
+    current.panelRemarks = current.panelRemarks || {};
+    current.panelRemarks.qinglong = current.username;
     return '青龙：已新增 ' + current.username;
   }
 
@@ -503,10 +511,15 @@
       }
       const failed = messages.some((item) => /失败/.test(item));
       const summary = messages.join('\n');
+      const remarkLines = Object.entries(current.panelRemarks || {})
+        .filter(([, remark]) => String(remark || '').trim())
+        .map(([panel, remark]) => (panel === 'daidai' ? '呆呆面板备注：' : '青龙面板备注：') + remark);
+      const notificationContent = '京东账号（pt_pin）：' + current.username +
+        (remarkLines.length ? '\n' + remarkLines.join('\n') : '\n面板备注：未获取到');
       log(summary);
-      updateFloating(failed ? '同步部分失败' : '同步完成', '京东账号：' + current.username + '\n' + summary);
+      updateFloating(failed ? '同步部分失败' : '同步完成', notificationContent + '\n' + summary);
       const notifyResult = await sendNotifications(failed ? '京东 Cookie 同步异常' : '京东 Cookie 同步成功',
-        '京东账号：' + current.username + '\n' + summary);
+        notificationContent + '\n' + summary);
       notifyResult.forEach((item) => log(item));
     } catch (error) {
       const reason = error && error.message ? error.message : String(error);
