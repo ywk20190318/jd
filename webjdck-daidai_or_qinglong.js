@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         京东 WEBJD_COOKIE 双面板自动同步
-// @version      1.3.5
+// @version      1.3.6
 // @updateURL    https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.js
 // @downloadURL  https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.js
 // @namespace    https://github.com/ywk20190318/jd
-// @description  打开京东页面 5 秒后读取 im-x.jd.com/dsp/np 请求适用的完整 Cookie，以 pin/pt_pin 识别账号并同步到呆呆面板和青龙。
+// @description  打开京东页面 5 秒后读取 im-x.jd.com/dsp/np 请求适用的完整 Cookie，以 pin/pt_pin 识别账号并同步到呆呆面板。
 // @author       ywk20190318
 // @match        https://www.jd.com/*
 // @run-at       document-idle
@@ -36,12 +36,6 @@
   // 对应应用的 App Secret。建议该应用仅授予 envs（环境变量）权限。
   const DAIDAI_APP_SECRET = '请填写你的_App_Secret';
 
-  // 青龙面板配置：系统设置 -> 应用设置 -> 添加应用，授予「环境变量」权限。
-  // 示例：http://192.168.1.20:5700
-  const QINGLONG_PANEL_URL = 'http://127.0.0.1:5700';
-  const QINGLONG_CLIENT_ID = '请填写青龙_Client_ID';
-  const QINGLONG_CLIENT_SECRET = '请填写青龙_Client_Secret';
-
   // USER-CONFIG-END：用户配置区结束。
   // =======================================================================
 
@@ -52,9 +46,6 @@
     DAIDAI_PANEL_URL,
     DAIDAI_APP_KEY,
     DAIDAI_APP_SECRET,
-    QINGLONG_PANEL_URL,
-    QINGLONG_CLIENT_ID,
-    QINGLONG_CLIENT_SECRET,
   });
   function loadUserConfig() {
     const saved = GM_getValue(CONFIG_STORAGE_KEY, null);
@@ -65,6 +56,33 @@
     return Object.assign({}, SCRIPT_USER_CONFIG);
   }
   const USER_CONFIG = loadUserConfig();
+
+  // 与参考脚本一致：首次手动同步时询问配置，并保存到 Tampermonkey 存储。
+  // 自动同步不会弹窗；未完成配置时会提示用户手动点击同步。
+  function isConfigPlaceholder(value) {
+    const text = String(value || '').trim();
+    return !text || text.startsWith('请填写') || text === 'http://127.0.0.1:5700';
+  }
+
+  function ensureDaidaiConfig(manual) {
+    const fields = [
+      ['DAIDAI_PANEL_URL', '呆呆面板地址（例如 https://192.168.1.10:5700）'],
+      ['DAIDAI_APP_KEY', '呆呆面板 App Key'],
+      ['DAIDAI_APP_SECRET', '呆呆面板 App Secret'],
+    ];
+    for (const [key, label] of fields) {
+      if (!isConfigPlaceholder(USER_CONFIG[key])) continue;
+      if (!manual) return false;
+      const entered = prompt(label, String(USER_CONFIG[key] || '').trim());
+      if (entered === null || !entered.trim()) {
+        alert('配置未完成，已取消同步。');
+        return false;
+      }
+      USER_CONFIG[key] = entered.trim();
+    }
+    GM_setValue(CONFIG_STORAGE_KEY, Object.assign({}, USER_CONFIG));
+    return true;
+  }
 
   const ENV_NAME = 'WEBJD_COOKIE';
   const REQUEST_TIMEOUT = 15000;
@@ -273,50 +291,6 @@
     return '呆呆面板：已新增 ' + current.username;
   }
 
-  async function getQinglongToken(root) {
-    const clientId = requireConfigured(USER_CONFIG.QINGLONG_CLIENT_ID, '青龙 Client ID');
-    const clientSecret = requireConfigured(USER_CONFIG.QINGLONG_CLIENT_SECRET, '青龙 Client Secret');
-    const query = new URLSearchParams({ client_id: clientId, client_secret: clientSecret });
-    const result = await gmRequest('GET', root + '/open/auth/token?' + query.toString());
-    const token = result && result.data && result.data.token;
-    if (!token) throw new Error('获取青龙 Token 失败，请检查 Client ID / Client Secret 和应用权限');
-    return token;
-  }
-
-  async function syncToQinglong(current) {
-    const root = panelRoot(USER_CONFIG.QINGLONG_PANEL_URL, '青龙面板');
-    const token = await getQinglongToken(root);
-    const query = new URLSearchParams({ searchValue: ENV_NAME });
-    const listResult = await gmRequest('GET', root + '/open/envs?' + query.toString(), undefined, token);
-    const records = (Array.isArray(listResult.data) ? listResult.data : [])
-      .filter((item) => item && item.name === ENV_NAME);
-    const username = normalizeUsername(current.username);
-    const matches = records
-      .filter((item) => normalizeUsername(item.remarks) === username ||
-        normalizeUsername(extractUsername(item.value)) === username)
-      .sort((a, b) => Number(a.id) - Number(b.id));
-
-    if (matches.length > 0) {
-      const target = matches[0];
-      await gmRequest('PUT', root + '/open/envs', {
-        id: Number(target.id),
-        name: ENV_NAME,
-        value: current.value,
-        remarks: current.username,
-      }, token);
-      // 若原变量处于禁用状态，也一并启用，确保新 Cookie 可被任务读取。
-      await gmRequest('PUT', root + '/open/envs/enable', [Number(target.id)], token);
-      return '青龙面板：已覆盖并启用 ' + current.username + '（ID ' + target.id + '）';
-    }
-
-    await gmRequest('POST', root + '/open/envs', [{
-      name: ENV_NAME,
-      value: current.value,
-      remarks: current.username,
-    }], token);
-    return '青龙面板：已新增 ' + current.username;
-  }
-
   let syncInProgress = false;
 
   async function syncCookie(manual = false, detectedCookie = null) {
@@ -325,6 +299,11 @@
       return;
     }
     syncInProgress = true;
+    if (!ensureDaidaiConfig(manual)) {
+      updateFloating('尚未配置呆呆面板', '请点击“立即同步”，按提示填写面板地址、App Key 和 App Secret。');
+      syncInProgress = false;
+      return;
+    }
     let current = detectedCookie;
     try {
       updateFloating('正在读取京东 Cookie', '正在识别 pin / pt_pin…');
@@ -337,29 +316,21 @@
       return;
     }
 
-    updateFloating('正在同步：' + current.username, '呆呆面板：同步中…\n青龙面板：同步中…');
-    const tasks = await Promise.allSettled([
-      syncToDaidai(current),
-      syncToQinglong(current),
-    ]);
-    const labels = ['呆呆面板', '青龙面板'];
-    const messages = tasks.map((result, index) => {
-      if (result.status === 'fulfilled') {
-        log(result.value);
-        return '✓ ' + result.value;
-      }
-      const reason = result.reason && result.reason.message ? result.reason.message : String(result.reason);
-      console.error('[WEBJD_COOKIE 同步] ' + labels[index] + '失败：', reason);
-      return '✗ ' + labels[index] + '：' + reason;
-    });
-    const allOk = tasks.every((result) => result.status === 'fulfilled');
-    updateFloating(allOk ? '同步完成' : '同步未完全成功',
-      '京东账号：' + current.username + '\n' + messages.join('\n'));
+    updateFloating('正在同步：' + current.username, '呆呆面板：同步中…');
+    try {
+      const message = await syncToDaidai(current);
+      log(message);
+      updateFloating('同步完成', '京东账号：' + current.username + '\\n✓ ' + message);
+    } catch (error) {
+      const reason = error && error.message ? error.message : String(error);
+      console.error('[WEBJD_COOKIE 同步] 呆呆面板失败：', reason);
+      updateFloating('同步失败', '京东账号：' + current.username + '\\n✗ 呆呆面板：' + reason);
+    }
     syncInProgress = false;
   }
 
   // 手动同步入口：登录后也可随时从 Tampermonkey 菜单重新同步。
-  GM_registerMenuCommand('立即同步 WEBJD_COOKIE 到呆呆面板 + 青龙', () => syncCookie(true));
+  GM_registerMenuCommand('立即同步 WEBJD_COOKIE 到呆呆面板', () => syncCookie(true));
 
   // 用户以后若主动修改脚本顶部变量，可用此菜单将新值重新保存。
   GM_registerMenuCommand('保存脚本顶部配置（覆盖已保存配置）', () => {
@@ -368,7 +339,7 @@
     location.reload();
   });
 
-  // 网页右下角悬浮状态窗：展示自动同步倒计时、账号及两个面板的执行结果。
+  // 网页右下角悬浮状态窗：展示自动同步倒计时、账号及呆呆面板执行结果。
   let floatingPanel;
   let floatingStatus;
   let floatingDetail;
@@ -392,7 +363,7 @@
       'font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif'
     ].join(';');
     const heading = document.createElement('div');
-    heading.textContent = '京东 Cookie 双面板同步';
+    heading.textContent = '京东 Cookie 呆呆面板同步';
     heading.style.cssText = 'font-size:14px;font-weight:700;margin-bottom:7px;';
     const status = document.createElement('div');
     status.style.cssText = 'font-weight:600;margin-bottom:6px;color:#1769aa;';
@@ -421,7 +392,7 @@
   // 页面打开 5 秒后执行一次；悬浮窗显示倒计时和最终结果。
   createFloatingPanel();
   let secondsLeft = 5;
-  updateFloating('5 秒后自动同步', '将使用 pin 识别账号，并同步 WEBJD_COOKIE。');
+  updateFloating('5 秒后自动同步', '将使用 pin 识别账号，并同步到呆呆面板 WEBJD_COOKIE。');
   const countdownTimer = window.setInterval(() => {
     secondsLeft -= 1;
     if (secondsLeft > 0) updateFloating(secondsLeft + ' 秒后自动同步', '将使用 pin 识别账号，并同步 WEBJD_COOKIE。');
