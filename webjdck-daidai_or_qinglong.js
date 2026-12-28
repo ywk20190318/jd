@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name         京东 WEBJD_COOKIE 双面板自动同步
+// @name         京东 WEBJD_COOKIE 呆呆面板自动同步
 // @version      1.3.6
 // @updateURL    https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.js
 // @downloadURL  https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.js
@@ -15,7 +15,7 @@
 // @grant        GM_xmlhttpRequest
 // @grant        GM_registerMenuCommand
 // @connect      *
-// 提示： 用户内网ip 提交到上方 connect  *    比如  将* 改为 192.168.1.2（你的 呆呆 或者 青龙 面板内网ip）
+// 提示： 用户内网ip 提交到上方 connect  *    比如  将* 改为 192.168.1.2（你的呆呆面板内网 IP）
 // ==/UserScript==
 
 (() => {
@@ -50,7 +50,7 @@
   function loadUserConfig() {
     const saved = GM_getValue(CONFIG_STORAGE_KEY, null);
     if (saved && typeof saved === 'object') {
-      // 只读取本脚本当前支持的呆呆面板字段，不沿用旧版青龙配置。
+      // 只读取本脚本当前支持的呆呆面板字段，只保留当前版本支持的呆呆面板字段。
       return {
         DAIDAI_PANEL_URL: saved.DAIDAI_PANEL_URL || SCRIPT_USER_CONFIG.DAIDAI_PANEL_URL,
         DAIDAI_APP_KEY: saved.DAIDAI_APP_KEY || SCRIPT_USER_CONFIG.DAIDAI_APP_KEY,
