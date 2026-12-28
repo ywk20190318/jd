@@ -446,7 +446,7 @@
     if (botToken && chatId) {
       tasks.push((async () => {
         const result = await notifyRequest('POST',
-          'https://api.telegram.org/bot' + encodeURIComponent(botToken) + '/sendMessage',
+          'https://api.telegram.org/bot' + botToken + '/sendMessage',
           { chat_id: chatId, text: title + '\n' + content, disable_web_page_preview: true },
           'Telegram');
         if (!result.ok) throw new Error('Telegram 发送失败：' + (result.description || '接口拒绝请求'));
@@ -489,6 +489,8 @@
       const message = error && error.message ? error.message : String(error);
       console.error('[WEBJD_COOKIE 同步] 读取京东 Cookie 失败：', message);
       updateFloating('读取失败', message);
+      const notifyResult = await sendNotifications('京东 Cookie 读取失败', message);
+      notifyResult.forEach((item) => log(item));
       syncInProgress = false;
       return;
     }
