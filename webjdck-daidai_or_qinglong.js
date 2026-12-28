@@ -337,10 +337,24 @@
   // 手动同步入口：登录后也可随时从 Tampermonkey 菜单重新同步。
   GM_registerMenuCommand('立即同步 WEBJD_COOKIE 到呆呆面板', () => syncCookie(true));
 
-  // 用户以后若主动修改脚本顶部变量，可用此菜单将新值重新保存。
-  GM_registerMenuCommand('保存脚本顶部配置（覆盖已保存配置）', () => {
-    GM_setValue(CONFIG_STORAGE_KEY, SCRIPT_USER_CONFIG);
-    alert('脚本顶部的用户配置已保存。页面即将刷新并使用新配置。');
+  // 可随时重新填写呆呆面板配置；新值会保存到 Tampermonkey 存储。
+  GM_registerMenuCommand('重新配置呆呆面板', () => {
+    const fields = [
+      ['DAIDAI_PANEL_URL', '呆呆面板地址', USER_CONFIG.DAIDAI_PANEL_URL],
+      ['DAIDAI_APP_KEY', '呆呆面板 App Key', USER_CONFIG.DAIDAI_APP_KEY],
+      ['DAIDAI_APP_SECRET', '呆呆面板 App Secret', USER_CONFIG.DAIDAI_APP_SECRET],
+    ];
+    const updated = Object.assign({}, USER_CONFIG);
+    for (const [key, label, current] of fields) {
+      const value = prompt(label, current || '');
+      if (value === null || !value.trim()) {
+        alert('配置未修改。');
+        return;
+      }
+      updated[key] = value.trim();
+    }
+    GM_setValue(CONFIG_STORAGE_KEY, updated);
+    alert('呆呆面板配置已保存，刷新页面后生效。');
     location.reload();
   });
 
