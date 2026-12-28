@@ -158,64 +158,93 @@
     return map;
   }
 
-  // Cookie 来源必须与京东实际请求的 URL 一致。
-  // GM_cookie.list 会按该 URL 的域名、路径及 Secure 等规则筛选可发送的 Cookie，
-  // 并可读取 HttpOnly Cookie；这里不再使用 www.jd.com 页面自身的 document.cookie。
-  const COOKIE_SOURCE_URL = 'https://im-x.jd.com/dsp/np?';
+  // 从京东网页读取 Cookie，并额外确认 thor。
+  // 不能只依赖 im-x.jd.com 的 URL 过滤：部分 thor Cookie 可能是 www.jd.com 的 host-only Cookie。
+  const COOKIE_SOURCE_URL = 'https://www.jd.com/';
+
+  function listCookies(details, label) {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const timer = window.setTimeout(() => finish(reject, new Error(label + '读取超时')), 10000);
+      const finish = (fn, value) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        fn(value);
+      };
+      const callback = (items, error) => {
+        if (error) {
+          finish(reject, new Error(String(error)));
+          return;
+        }
+        finish(resolve, Array.isArray(items) ? items : []);
+      };
+      try {
+        const result = GM_cookie.list(details, callback);
+        if (result && typeof result.then === 'function') {
+          result.then((items) => callback(items, null)).catch((error) => finish(reject, error));
+        } else if (Array.isArray(result)) {
+          callback(result, null);
+        }
+      } catch (error) {
+        finish(reject, error);
+      }
+    });
+  }
 
   async function readCurrentJDCookie() {
-    let cookies = [];
+    let baseCookies;
+    let thorCookies;
     try {
-      cookies = await new Promise((resolve, reject) => {
-        let settled = false;
-        const finish = (fn, value) => {
-          if (settled) return;
-          settled = true;
-          fn(value);
-        };
-        const callback = (items) => finish(resolve, Array.isArray(items) ? items : []);
-        try {
-          const result = GM_cookie.list({ url: COOKIE_SOURCE_URL }, callback);
-          if (result && typeof result.then === 'function') {
-            result.then((items) => callback(items)).catch((error) => finish(reject, error));
-          } else if (Array.isArray(result)) {
-            callback(result);
-          }
-        } catch (error) {
-          finish(reject, error);
-        }
-      });
+      [baseCookies, thorCookies] = await Promise.all([
+        listCookies({ url: COOKIE_SOURCE_URL }, '京东网页 Cookie '),
+        listCookies({ url: COOKIE_SOURCE_URL, name: 'thor' }, 'thor Cookie '),
+      ]);
     } catch (error) {
-      throw new Error('读取 im-x.jd.com 请求 Cookie 失败：' + (error.message || error) +
-        '。请检查 Tampermonkey 的 Cookie 读取权限。');
+      throw new Error('读取京东 Cookie 失败：' + (error.message || error) +
+        '。请检查 Tampermonkey 版本及“允许脚本访问 Cookie”权限。');
     }
 
-    // 保留浏览器 Cookie API 返回的所有匹配项，不按名称去重：
-    // 同名 Cookie 可能因 Domain / Path 不同而同时适用于目标请求。
-    const cookieItems = cookies.filter((item) =>
-      item && item.name && item.value !== undefined
-    );
+    // 合并两次查询结果，只去掉完全相同的 Cookie 条目。
+    // 不按 name 去重，避免误删不同 Domain / Path 下的同名 Cookie。
+    const seen = new Set();
+    const cookieItems = baseCookies.concat(thorCookies).filter((item) => {
+      if (!item || !item.name || item.value === undefined) return false;
+      const identity = [item.name, item.value, item.domain || '', item.path || ''].join('\\u0000');
+      if (seen.has(identity)) return false;
+      seen.add(identity);
+      return true;
+    });
+
     if (!cookieItems.length) {
-      throw new Error('没有读取到适用于 ' + COOKIE_SOURCE_URL + ' 的 Cookie。请确认京东已登录，并检查 Tampermonkey Cookie 权限。');
+      throw new Error('没有读取到京东网页 Cookie。请确认京东已登录，并检查 Tampermonkey Cookie 权限。');
     }
 
-    const pinItem = cookieItems.find((item) => item.name === 'pin') ||
-      cookieItems.find((item) => item.name === 'pt_pin');
-    if (!pinItem || !pinItem.value) {
-      throw new Error('已读取目标请求的 ' + cookieItems.length +
-        ' 项 Cookie，但没有找到 pin 或 pt_pin，无法识别京东用户名。');
+    const thorItem = cookieItems.find((item) => item.name === 'thor' && item.value);
+    if (!thorItem) {
+      throw new Error('已读取 ' + cookieItems.length +
+        ' 项 Cookie，但没有找到有效的 thor。请确认网页版京东已登录，且 Cookie 读取权限已开启。');
+    }
+
+    const pinItem = cookieItems.find((item) => item.name === 'pin' && item.value) ||
+      cookieItems.find((item) => item.name === 'pt_pin' && item.value) ||
+      cookieItems.find((item) => item.name === '_pst' && item.value);
+    if (!pinItem) {
+      throw new Error('已读取 ' + cookieItems.length +
+        ' 项 Cookie，且已找到 thor，但没有找到 pin / pt_pin / _pst，无法识别京东用户名。');
     }
 
     const username = decodePin(pinItem.value);
-    if (!username) throw new Error('读取到的 pin / pt_pin 为空，无法识别京东用户名');
+    if (!username) throw new Error('读取到的 pin / pt_pin / _pst 为空，无法识别京东用户名');
 
-    // 完整拼接目标请求可携带的 Cookie，包括 HttpOnly 及同名不同路径的条目。
     const value = cookieItems
       .map((item) => String(item.name) + '=' + String(item.value))
       .join('; ') + ';';
+    const httpOnlyCount = cookieItems.filter((item) => item.httpOnly === true).length;
 
     log('Cookie 来源：' + COOKIE_SOURCE_URL);
-    log('已读取目标请求适用的 ' + cookieItems.length + ' 项 Cookie，识别用户名：' + username);
+    log('已读取 ' + cookieItems.length + ' 项 Cookie；thor：存在；HttpOnly：' +
+      httpOnlyCount + ' 项；识别用户名：' + username);
     return { username, value };
   }
 
@@ -269,8 +298,12 @@
     const token = await getAccessToken(apiRoot);
     const query = new URLSearchParams({ keyword: ENV_NAME, all: '1' });
     const listResult = await gmRequest('GET', apiRoot + '/envs?' + query.toString(), undefined, token);
-    const records = (Array.isArray(listResult.data) ? listResult.data : [])
-      .filter((item) => item && item.name === ENV_NAME);
+    const envData = listResult && listResult.data;
+    const envRows = Array.isArray(envData) ? envData :
+      (envData && Array.isArray(envData.list) ? envData.list :
+        (envData && Array.isArray(envData.items) ? envData.items : null));
+    if (!envRows) throw new Error('呆呆面板环境变量列表响应格式异常，已停止写入，避免误新增重复变量。');
+    const records = envRows.filter((item) => item && item.name === ENV_NAME);
     const username = normalizeUsername(current.username);
     const matches = records
       .filter((item) => normalizeUsername(item.remarks) === username ||
@@ -279,11 +312,14 @@
 
     if (matches.length > 0) {
       const target = matches[0];
-      await gmRequest('PUT', apiRoot + '/envs/' + encodeURIComponent(target.id), {
+      const updateBody = {
+        name: ENV_NAME,
         value: current.value,
         remarks: current.username,
         enabled: true,
-      }, token);
+      };
+      if (target.group !== undefined) updateBody.group = target.group;
+      await gmRequest('PUT', apiRoot + '/envs/' + encodeURIComponent(target.id), updateBody, token);
       return '呆呆面板：已覆盖 ' + current.username + '（ID ' + target.id + '）';
     }
 
