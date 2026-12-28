@@ -67,3 +67,12 @@ GitHub Actions 工作流位于 `.github/workflows/sync-jdoook.yml`：
 ### 当前版本审计记录
 
 2026-12-23 已对照 `main` 与 `JDOOOK` 当前镜像，审计报告位于 [tool/analysis/conc-readiness.md](tool/analysis/conc-readiness.md)。上游更新会替换加密载荷，历史 desi 补丁需按当前载荷重新核对；conc 仍未实现，需先解决参数透传和账号/代理/后台任务/互助流程的线程安全审计。
+
+
+## 京东 WEBJD_COOKIE 油猴脚本配置说明
+
+本仓库的 [webjdck-daidai_or_qinglong.js](webjdck-daidai_or_qinglong.js) 用于将当前京东网页版 Cookie 同步到呆呆面板。部署时需要填写的配置、网络白名单说明、不要修改的代码区域、配置保存机制及常见问题，请查看：
+
+- [WEBJD_COOKIE 油猴脚本配置与修改说明](docs/webjdck-daidai-setup.md)
+
+日常只需配置面板根地址、App Key 和 App Secret；不要随意改动 Cookie 读取、账号匹配和面板 API 写入逻辑。请勿将真实 App Secret 或京东 Cookie 提交到公开仓库。
