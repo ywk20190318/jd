@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         京东 WEBJD_COOKIE 呆呆面板自动同步
-// @version      1.4.4
+// @version      1.4.5
 // @updateURL    https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.user.js
 // @downloadURL  https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.user.js
 // @namespace    https://github.com/ywk20190318/jd
@@ -14,16 +14,17 @@
 // @grant        GM_setValue
 // @grant        GM_xmlhttpRequest
 // @grant        GM_registerMenuCommand
-// @connect      *
-// 提示： 用户内网ip 提交到上方 connect  *    比如  将* 改为 192.168.1.2（你的呆呆面板内网 IP）
+// @connect      api.telegram.org
+// @connect      10.8.38.3
+// 提示：自己的呆呆面板域名/IP 请修改第18行 @connect；例如将 10.8.38.3 改为你的面板域名或内网 IP。
 // ==/UserScript==
 
 (() => {
   'use strict';
 
   // ==================== 用户配置区（更新脚本时请保留此区域） ====================
-  // 提示： 用户内网ip 提交到上方 第17行  connect  *    比如  将* 改为 192.168.1.2（你的呆呆面板内网 IP）
-  // 或者到  设置 XHR 安全  域名白名单 里面填上你的内网ip   这两个效果是相同的，但是在脚本里面改的是源域名，手动设置只能临时白名单
+  // 提示：自己的呆呆面板域名/IP 请修改脚本头部第18行 @connect；例如将 10.8.38.3 改为你的面板域名或内网 IP。
+  // 也可以在 Tampermonkey「设置 → XHR 安全 → 域名白名单」中添加自己的面板域名/IP。
   // USER-CONFIG-START：配置顺序固定为「通知 → 呆呆面板 → 青龙面板」。首次运行会保存全部字段；后续更新优先读取 Tampermonkey 存储，不会用新版默认值覆盖已保存配置。
 
   // ==================== 一、通知设置（放在最前面，可选） ====================
