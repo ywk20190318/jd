@@ -511,11 +511,9 @@
       }
       const failed = messages.some((item) => /失败/.test(item));
       const summary = messages.join('\n');
-      const remarkLines = Object.entries(current.panelRemarks || {})
-        .filter(([, remark]) => String(remark || '').trim())
-        .map(([panel, remark]) => (panel === 'daidai' ? '呆呆面板备注：' : '青龙面板备注：') + remark);
-      const notificationContent = '京东账号（pt_pin）：' + current.username +
-        (remarkLines.length ? '\n' + remarkLines.join('\n') : '\n面板备注：未获取到');
+      // 通知恢复原始版本：直接使用读取到的京东 pin，不读取、不依赖面板备注。
+      // 面板备注字段缺失或为空时，不影响 Telegram 通知。
+      const notificationContent = '京东账号：' + current.username;
       log(summary);
       updateFloating(failed ? '同步部分失败' : '同步完成', notificationContent + '\n' + summary);
       const notifyResult = await sendNotifications(failed ? '京东 Cookie 同步异常' : '京东 Cookie 同步成功',
