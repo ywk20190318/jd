@@ -165,13 +165,13 @@ pt_key=xxx;pt_pin=jd_xxx;User-Agent=jdapp;iPhone;16.1.50;;;M/5.0;appBuild/171135
 
 `jd_xbrw.py` 读 `XBRW_URL`。一行里可以夹说明文字，脚本只认店铺号、店铺链接和 `u.jd.com` 短链。短链会先打开，再按落地页匹配任务：进店铺做关注有礼，进直播间做抽奖。`关注3豆` 这类说明跳过。
 
-直播抽奖的编号不走京东页面接口，要自己做 `XBRW_LOTTERY_API`。不填这个变量就不执行直播抽奖。填的是完整地址，地址里带上你自己的校验参数，例如 token。脚本请求时会补上 `liveId` 和 `refresh=1`。已经写在地址里的同名参数会被换成当前直播间。
+直播抽奖的编号不走京东页面接口，要自己做 `XBRW_LOTTERY_API`。不填这个变量就不执行直播抽奖。填的是完整地址，地址里带上你自己的校验参数，例如 token。脚本请求时会补上 `liveId`。已经写在地址里的同名参数会被换成当前直播间。
 
 ```text
-GET {XBRW_LOTTERY_API 的地址}&liveId=50129069&refresh=1
+GET {XBRW_LOTTERY_API 的地址}&liveId=50129069
 ```
 
-`refresh=1` 表示这次要强制打开京东 App 并进入该直播间，采集最新数据。接口应返回 JSON。`ok` 为 true 才算成功。脚本只收豆券抽奖：`activityUrl` 里带 `live-beanCoupon` 或 `livelottery.jd.com` 的编号，以及同样指向豆券页的顶层 `lotteryId`。`lotteryIds` 里其他活动的编号不抽。
+接口应返回 JSON。`ok` 为 true 才算成功。脚本只收豆券抽奖：`activityUrl` 里带 `live-beanCoupon` 或 `livelottery.jd.com` 的编号，以及同样指向豆券页的顶层 `lotteryId`。`lotteryIds` 里其他活动的编号不抽。
 
 ```json
 {
