@@ -15,15 +15,15 @@
 // @grant        GM_xmlhttpRequest
 // @grant        GM_registerMenuCommand
 // @connect      api.telegram.org
-// @connect      10.8.38.3
-// 提示：自己的呆呆面板域名/IP 请修改第18行 @connect；例如将 10.8.38.3 改为你的面板域名或内网 IP。
+// @connect      192.168.1.5
+// 提示：自己的呆呆面板域名/IP 请修改第18行 @connect；例如将 192.168.1.5 改为你的面板域名或内网 IP。
 // ==/UserScript==
 
 (() => {
   'use strict';
 
   // ==================== 用户配置区（更新脚本时请保留此区域） ====================
-  // 提示：自己的呆呆面板域名/IP 请修改脚本头部第18行 @connect；例如将 10.8.38.3 改为你的面板域名或内网 IP。
+  // 提示：自己的呆呆面板域名/IP 请修改脚本头部第18行 @connect；例如将 192.168.1.5 改为你的面板域名或内网 IP。
   // 也可以在 Tampermonkey「设置 → XHR 安全 → 域名白名单」中添加自己的面板域名/IP。
   // USER-CONFIG-START：配置顺序固定为「通知 → 呆呆面板 → 青龙面板」。首次运行会保存全部字段；后续更新优先读取 Tampermonkey 存储，不会用新版默认值覆盖已保存配置。
 
