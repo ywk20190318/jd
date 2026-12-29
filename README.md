@@ -45,7 +45,6 @@ pt_key=xxx;pt_pin=jd_xxx;User-Agent=jdapp;iPhone;16.1.50;;;M/5.0;appBuild/171135
 | jd_byzl.py            | 捕鱼助力     |
 | jd_cjyhl.py           | 抽奖赢好礼    |
 | jd_cply.py            | 测评乐园     |
-| jd_dpgzyl.py          | 店铺关注有礼   |
 | jd_fzms.py            | 服装美饰     |
 | jd_cjmx.py            | 超级明星     |
 | jd_gjbt.py            | 国家补贴     |
@@ -93,6 +92,7 @@ pt_key=xxx;pt_pin=jd_xxx;User-Agent=jdapp;iPhone;16.1.50;;;M/5.0;appBuild/171135
 | jd_wyqdzx.py          | 网页签到中心   |
 | jd_yhfg.py            | 月黑风高     |
 | jd_yjwc.py            | 一键完成     |
+| jd_xbrw.py            | 线报任务     |
 | jd_xqmh.py            | 新奇盲盒     |
 | jd_xszq.py            | 小说赚钱     |
 | jd_zbcj.py            | 直播抽奖     |
@@ -153,7 +153,7 @@ pt_key=xxx;pt_pin=jd_xxx;User-Agent=jdapp;iPhone;16.1.50;;;M/5.0;appBuild/171135
 | `HXJ_JOIN` | 可选，只给滑雪季用。设为 1 时做店铺入会。不填则不做。 |
 | `KDXG_UNIONID` | 可选，只给快递小哥用。`pt_pin=微信unionId`，用 `&` 或换行分隔。不填则用账号缓存里的 unionId。写上后记进这个号的缓存。 |
 | `LIVE_LOTTERY_URL` | 可选，只给直播抽奖用。直播间链接，可多行。一行里可以夹别的文字，有几个链接就认几个，可以是 u.jd.com 短链。不是直播间地址的内容跳过。 |
-| `DPGZYL_SHOP` | 可选，只给店铺关注有礼用。店铺号或者短链，可多行。一行里可以夹别的文字，有几个店铺号或链接就认几个，可以是 u.jd.com 短链。关注3豆这类说明跳过。 |
+| `XBRW_URL` | 可选，只给线报任务用。线报原文，可多行。店铺号或者短链都可以。一行里可以夹别的文字，有几个店铺号或链接就认几个，可以是 u.jd.com 短链。关注3豆这类说明跳过。不填则用 `DPGZYL_SHOP`。 |
 | `FARM_BROWSER` | 可选。Chrome / Chromium / Edge 的可执行文件路径。不填就自动找。 |
 | `JD_REQUEST_GAP` | 可选，所有脚本共用。每次请求成功后的额外等待秒数。不填则 3 秒。 |
 | `JD_PROXY_API` | 可选。代理提取接口的完整地址，返回一行 `ip:port`。每个账号开始时取一次。取失败只提示当前 IP 是不是不在白名单，然后不加代理直接运行。活动火爆或代理失效会重新取。连续火爆 3 次跳过当前账号。不填则直连。 |

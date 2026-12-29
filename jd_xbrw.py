@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 '''
-new Env('店铺关注有礼');
-42 8 * * * jd_dpgzyl.py
+new Env('线报任务');
+42 8 * * * jd_xbrw.py
 版本：20261229
 '''
 import os
