@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         京东 WEBJD_COOKIE 呆呆面板自动同步
-// @version      1.4.5
+// @version      1.4.6
 // @updateURL    https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.user.js
 // @downloadURL  https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.user.js
 // @namespace    https://github.com/ywk20190318/jd
