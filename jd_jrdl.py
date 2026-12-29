@@ -2,7 +2,7 @@
 '''
 new Env('金融集电量');
 1 1 1 1 1 1 jd_jrdl.py
-版本：20261223
+版本：20261229
 '''
 import os
 import sys

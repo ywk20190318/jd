@@ -34,6 +34,7 @@ class ProxyPool:
         self._port = 0
         self._server = None
         self._lock = threading.Lock()
+        self.rewrite_headers = None
 
     def enabled(self) -> bool:
         return bool(os.environ.get(API_ENV, "").strip())
@@ -83,6 +84,8 @@ class ProxyPool:
         # watch_hot 为假时，正文里的「火爆」不换代理、不跳过账号。会场页面自己会嵌这段文案。
         plain = bool(kwargs.pop("plain", False))
         watch_hot = bool(kwargs.pop("watch_hot", True))
+        if self.rewrite_headers and isinstance(kwargs.get("headers"), dict):
+            kwargs["headers"] = self.rewrite_headers(kwargs["headers"])
 
         def once():
             proxy = self.proxies()
