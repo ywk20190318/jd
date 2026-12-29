@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         京东 WEBJD_COOKIE 呆呆面板自动同步
-// @version      1.4.6
+// @version      1.4.7
 // @updateURL    https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.user.js
 // @downloadURL  https://raw.githubusercontent.com/ywk20190318/jd/main/webjdck-daidai_or_qinglong.user.js
 // @namespace    https://github.com/ywk20190318/jd
@@ -531,16 +531,16 @@
     syncInProgress = false;
   }
 
-  // 独立更新 Telegram Token：无需进入脚本存储页，也不会改动其他面板配置。
-  GM_registerMenuCommand('单独更新 Telegram Bot Token', () => {
-    const token = prompt('请输入 BotFather 最新生成的 Telegram Bot Token（留空或取消均不修改）：', '');
-    if (token === null || !token.trim()) {
-      alert('未修改 Telegram Bot Token。');
+  // 清空全部持久化配置：保留配置键但将当前版本支持的 9 个字段全部置空，
+  // 避免删除配置键后 loadUserConfig() 再次写入源码中的默认值。
+  GM_registerMenuCommand('清空全部保存配置', () => {
+    if (!confirm('确定清空本脚本保存的全部配置吗？此操作会清空企业微信、Telegram、呆呆面板和青龙面板的全部 9 项配置，且无法自动恢复。')) {
       return;
     }
-    const updated = Object.assign({}, USER_CONFIG, { TG_BOT_TOKEN: token.trim() });
-    GM_setValue(CONFIG_STORAGE_KEY, updated);
-    alert('Telegram Bot Token 已保存，请刷新页面后测试通知。');
+    const cleared = {};
+    for (const key of Object.keys(SCRIPT_USER_CONFIG)) cleared[key] = '';
+    GM_setValue(CONFIG_STORAGE_KEY, cleared);
+    alert('已清空全部 9 项保存配置。刷新后需要重新配置才能同步。');
     location.reload();
   });
 
