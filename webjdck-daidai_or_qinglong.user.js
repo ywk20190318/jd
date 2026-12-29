@@ -531,6 +531,19 @@
     syncInProgress = false;
   }
 
+  // 独立更新 Telegram Token：无需进入脚本存储页，也不会改动其他面板配置。
+  GM_registerMenuCommand('单独更新 Telegram Bot Token', () => {
+    const token = prompt('请输入 BotFather 最新生成的 Telegram Bot Token（留空或取消均不修改）：', '');
+    if (token === null || !token.trim()) {
+      alert('未修改 Telegram Bot Token。');
+      return;
+    }
+    const updated = Object.assign({}, USER_CONFIG, { TG_BOT_TOKEN: token.trim() });
+    GM_setValue(CONFIG_STORAGE_KEY, updated);
+    alert('Telegram Bot Token 已保存，请刷新页面后测试通知。');
+    location.reload();
+  });
+
   // 手动同步入口：登录后也可随时从 Tampermonkey 菜单重新同步。
   GM_registerMenuCommand('立即同步 WEBJD_COOKIE 到呆呆面板', () => syncCookie(true));
 
