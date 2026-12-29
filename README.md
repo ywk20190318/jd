@@ -154,10 +154,41 @@ pt_key=xxx;pt_pin=jd_xxx;User-Agent=jdapp;iPhone;16.1.50;;;M/5.0;appBuild/171135
 | `KDXG_UNIONID` | 可选，只给快递小哥用。`pt_pin=微信unionId`，用 `&` 或换行分隔。不填则用账号缓存里的 unionId。写上后记进这个号的缓存。 |
 | `LIVE_LOTTERY_URL` | 可选，只给直播抽奖用。直播间链接，可多行。一行里可以夹别的文字，有几个链接就认几个，可以是 u.jd.com 短链。不是直播间地址的内容跳过。 |
 | `XBRW_URL` | 可选，只给线报任务用。线报原文，可多行。店铺号或者短链都可以。一行里可以夹别的文字，有几个店铺号或链接就认几个，可以是 u.jd.com 短链。关注3豆这类说明跳过。不填则用 `DPGZYL_SHOP`。 |
+| `XBRW_LOTTERY_API` | 可选，只给线报任务用。直播抽奖编号接口，填完整地址。需要自己做接口，详情看下面的「线报任务」。不填则不执行直播抽奖。 |
+| `XBRW_PROXY_API` | 可选，只给线报任务用。代理提取接口的完整地址，返回一行 `ip:port`。不填则直连。线报任务不读 `JD_PROXY_API`。 |
 | `FARM_BROWSER` | 可选。Chrome / Chromium / Edge 的可执行文件路径。不填就自动找。 |
 | `JD_REQUEST_GAP` | 可选，所有脚本共用。每次请求成功后的额外等待秒数。不填则 3 秒。 |
 | `JD_PROXY_API` | 可选。代理提取接口的完整地址，返回一行 `ip:port`。每个账号开始时取一次。取失败只提示当前 IP 是不是不在白名单，然后不加代理直接运行。活动火爆或代理失效会重新取。连续火爆 3 次跳过当前账号。不填则直连。 |
 | `JD_PUSH_EARNINGS` | 可选，所有脚本共用。设为 1 时，脚本结束把这次运行各账号领到的收益推到呆呆通知渠道。正文带开始时间。一键完成拉起的子脚本标题带当前进度。不填则不推。 |
+
+## 线报任务
+
+`jd_xbrw.py` 读 `XBRW_URL`。一行里可以夹说明文字，脚本只认店铺号、店铺链接和 `u.jd.com` 短链。短链会先打开，再按落地页匹配任务：进店铺做关注有礼，进直播间做抽奖。`关注3豆` 这类说明跳过。
+
+直播抽奖的编号不走京东页面接口，要自己做 `XBRW_LOTTERY_API`。不填这个变量就不执行直播抽奖。填的是完整地址，地址里带上你自己的校验参数，例如 token。脚本请求时会补上 `liveId` 和 `refresh=1`。已经写在地址里的同名参数会被换成当前直播间。
+
+```text
+GET {XBRW_LOTTERY_API 的地址}&liveId=50129069&refresh=1
+```
+
+`refresh=1` 表示这次要强制打开京东 App 并进入该直播间，采集最新数据。接口应返回 JSON。`ok` 为 true 才算成功。脚本只收豆券抽奖：`activityUrl` 里带 `live-beanCoupon` 或 `livelottery.jd.com` 的编号，以及同样指向豆券页的顶层 `lotteryId`。`lotteryIds` 里其他活动的编号不抽。
+
+```json
+{
+  "ok": true,
+  "liveId": "50129069",
+  "lotteryId": "100977",
+  "activityUrl": "https://livelottery.jd.com/taro-h5/live-beanCoupon?liveId=50129069&lotteryId=100977",
+  "lotteryIds": ["2834", "100977", "1130", "2096"],
+  "items": [
+    {"lotteryId": "100977", "activityUrl": "https://livelottery.jd.com/taro-h5/live-beanCoupon?liveId=50129069&lotteryId=100977"}
+  ]
+}
+```
+
+`ok` 不是 true、请求失败、或没有豆券编号时，这场直播间不抽。取编号这一步直连你的接口，不走代理。
+
+线报任务的京东请求和打开短链走 `XBRW_PROXY_API`，不读共用的 `JD_PROXY_API`。格式和 `JD_PROXY_API` 相同，成功时返回一行 `ip:port`。每个账号开始时取一次。取失败只提示当前 IP 是不是不在白名单，然后不加代理直接运行。活动火爆或代理失效会重新取。连续火爆 3 次跳过当前账号。不填则直连。
 
 ## 账号过期通知
 
