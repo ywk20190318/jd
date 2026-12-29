@@ -396,9 +396,12 @@ def _is_dead(exc: BaseException) -> bool:
     text = f"{type(exc).__name__} {exc}".lower()
     marks = (
         "proxy",
+        "代理",
         "timed out",
         "timeout",
         "tunnel",
+        "connect 失败",
+        "bad gateway",
         "econnreset",
         "econnrefused",
         "failed to fetch",
