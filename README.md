@@ -67,6 +67,7 @@ pt_key=xxx;pt_pin=jd_xxx;User-Agent=jdapp;iPhone;16.1.50;;;M/5.0;appBuild/171135
 | jd_jrzd.py            | 金融赚京豆    |
 | jd_jddn.py            | 京东电脑     |
 | jd_jyzs.py            | 交易指数     |
+| jd_jzcd.py            | 减重抽豆     |
 | jd_kbmy.py            | 看病买药     |
 | jd_kdxg.py            | 快递小哥     |
 | jd_lgjsh.py           | 流感季守护   |
