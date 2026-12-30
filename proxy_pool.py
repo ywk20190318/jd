@@ -128,10 +128,11 @@ class ProxyPool:
                 self.refresh("HTTP 403，更换代理")
                 continue
             text = _response_text(result)
-            if text is not None and watch_hot and "火爆" in text:
+            hot_text = _hot_source(text) if text is not None else None
+            if hot_text is not None and watch_hot and "火爆" in hot_text:
                 local_hot += 1
                 self.hot = local_hot
-                print(f"活动火爆（连续 {local_hot}/{HOT_LIMIT}）{_hot_note(text)}")
+                print(f"活动火爆（连续 {local_hot}/{HOT_LIMIT}）{_hot_note(hot_text)}")
                 if local_hot >= HOT_LIMIT:
                     raise HotSkip(f"连续火爆 {HOT_LIMIT} 次，跳过当前账号")
                 if self.enabled() and not self.bypass:
@@ -148,12 +149,13 @@ class ProxyPool:
 
     def watch(self, text: str) -> bool:
         """响应里出现火爆时返回 True，调用方应重试。连续 3 次则跳过账号。"""
-        if "火爆" not in (text or ""):
+        hot_text = _hot_source(text or "")
+        if "火爆" not in hot_text:
             if text:
                 self.hot = 0
             return False
         self.hot += 1
-        note = _hot_note(text)
+        note = _hot_note(hot_text)
         print(f"活动火爆（连续 {self.hot}/{HOT_LIMIT}）{note}")
         if self.hot >= HOT_LIMIT:
             raise HotSkip(f"连续火爆 {HOT_LIMIT} 次，跳过当前账号")
@@ -288,9 +290,24 @@ class ProxyPool:
                     pass
 
 
+def _hot_source(text: str) -> str:
+    """接口有时把中文写成 \\uXXXX，原文里看不到「火爆」。"""
+    raw = text or ""
+    if "火爆" in raw:
+        return raw
+    if "\\u" not in raw:
+        return raw
+    try:
+        loaded = json.loads(raw)
+    except ValueError:
+        return raw
+    revealed = json.dumps(loaded, ensure_ascii=False)
+    return revealed if "火爆" in revealed else raw
+
+
 def _hot_note(text: str) -> str:
     """火爆时带上接口自己的 code 和提示，方便区分网关 405 和活动里的业务码。"""
-    raw = text or ""
+    raw = _hot_source(text or "")
     try:
         data = json.loads(raw)
     except ValueError:
