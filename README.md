@@ -30,7 +30,7 @@
 
 `screen`、`openudid` 可以不写。没有 `openudid` 时用 `uuid`。`h5st` 每次请求现签，不写进缓存。
 
-系统版本只认这些：iOS 12、13、14–15、16–17、18–19、26–27，Android 10–17。iOS 27 先用 iOS 26 的 ClientHello。安卓 17 先用安卓 10–16 的 ClientHello。
+系统版本只认这些：iOS 12、13、14–15、16–17、18–19、26–27，Android 10–17。iPhone 和 iPad 的 jdapp UA 都走同一套 iOS ClientHello。iOS 27 先用 iOS 26 的 ClientHello。安卓 17 先用安卓 10–16 的 ClientHello。
 
 `JD_COOKIE` 可以是 HAR、curl，或用分号把上面的字段串起来。`User-Agent` 里面的分号不用转义，下一段以字段名加等号开头。多账号用 `&`、换行，或下一段直接以 `;pt_key=` 接上。只填 `pt_key` 和 `pt_pin` 时，用这个账号已有的缓存，没有或不全就跳过。设备信息写入缓存后，对应的 `JD_COOKIE` 会改成 `pt_key=...;pt_pin=...;`，下次不再重复写入。没写全的账号保持原样。
 
