@@ -2,7 +2,7 @@
 '''
 new Env('拍拍二手自营');
 47 14 * * * jd_ppes.py
-版本：20261203
+版本：20261230
 '''
 import os
 import sys

@@ -2,7 +2,7 @@
 '''
 new Env('家居馆');
 27 16 * * * jd_jjg.py
-版本：20261119
+版本：20261230
 '''
 import os
 import sys

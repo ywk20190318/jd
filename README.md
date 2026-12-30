@@ -65,11 +65,13 @@ pt_key=xxx;pt_pin=jd_xxx;User-Agent=jdapp;iPhone;16.1.50;;;M/5.0;appBuild/171135
 | jd_jrdl.py            | 金融集电量    |
 | jd_jrld.py            | 金融领豆     |
 | jd_jrzd.py            | 金融赚京豆    |
+| jd_jddn.py            | 京东电脑     |
 | jd_jyzs.py            | 交易指数     |
 | jd_kbmy.py            | 看病买药     |
 | jd_kdxg.py            | 快递小哥     |
 | jd_lgjsh.py           | 流感季守护   |
 | jd_lqzx.py            | 领券中心     |
+| jd_lsgc.py            | 零食广场     |
 | jd_lsxd.py            | 零散小豆     |
 | jd_mobileFarm.py      | 东东农场     |
 | jd_nczp.py            | 东东农场转盘   |
@@ -88,6 +90,7 @@ pt_key=xxx;pt_pin=jd_xxx;User-Agent=jdapp;iPhone;16.1.50;;;M/5.0;appBuild/171135
 | jd_ttgjd.py           | 天天挂京豆    |
 | jd_ttljx.py           | 天天领惊喜    |
 | jd_ttshy.py           | 天天试好运    |
+| jd_wjc.py             | 五金城      |
 | jd_wmjq.py            | 外卖抢金券    |
 | jd_wyqdzx.py          | 网页签到中心   |
 | jd_yhfg.py            | 月黑风高     |
@@ -163,7 +166,7 @@ pt_key=xxx;pt_pin=jd_xxx;User-Agent=jdapp;iPhone;16.1.50;;;M/5.0;appBuild/171135
 
 ## 线报任务
 
-`jd_xbrw.py` 读 `XBRW_URL`。一行里可以夹说明文字，脚本只认店铺号、店铺链接和 `u.jd.com` 短链。短链会先打开，再按落地页匹配任务：进店铺做关注有礼，进直播间做抽奖。`关注3豆` 这类说明跳过。
+`jd_xbrw.py` 读 `XBRW_URL`。一行里可以夹说明文字，脚本只认店铺号、店铺链接和 `u.jd.com` 短链。短链会先打开，再按落地页匹配任务：进店铺做关注有礼，进直播间做抽奖。`关注3豆` 这类说明跳过。进入店铺时如果已经关注，先取消关注再重新进入。关注有礼领取成功或失败后，都取消关注当前店铺。
 
 直播抽奖的编号不走京东页面接口，要自己做 `XBRW_LOTTERY_API`。不填这个变量就不执行直播抽奖。填的是完整地址，地址里带上你自己的校验参数，例如 token。脚本请求时会补上 `liveId`。已经写在地址里的同名参数会被换成当前直播间。
 

@@ -2,7 +2,7 @@
 '''
 new Env('线报任务');
 42 8 * * * jd_xbrw.py
-版本：20261229
+版本：20261230
 '''
 import os
 import sys

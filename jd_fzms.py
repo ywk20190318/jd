@@ -2,7 +2,7 @@
 '''
 new Env('服装美饰');
 30 0 * * * jd_fzms.py
-版本：20261213
+版本：20261230
 '''
 import os
 import sys
